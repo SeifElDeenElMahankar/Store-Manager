@@ -9,9 +9,12 @@
 <body>
   <aside class="sidebar">
     <div class="sidebar-logo">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+      </svg>
       <span data-i18n="app_name">نظام الإدارة</span>
     </div>
+
     <a href="index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
     <a href="dashboard.html" class="nav-item" data-i18n="nav_dashboard">لوحة التحكم</a>
     <a href="salesLog.html" class="nav-item" data-i18n="nav_sales_log">سجل المبيعات</a>
@@ -29,108 +32,146 @@
   <main class="main-content" style="max-width: 1100px;">
     <div class="page-header">
       <h1 class="page-title" data-i18n="about_page_title">عن البرنامج</h1>
-      <p class="page-desc" data-i18n="about_page_desc">معلومات مختصرة عن البرنامج والمطور.</p>
+      <p class="page-desc" data-i18n="about_page_desc">
+        تعرف على البرنامج ومطوره والتقنيات المستخدمة في بنائه.
+      </p>
     </div>
 
-    <!-- ✏️ EDIT: كل النصوص قابلة للتعديل من Scripts/i18n.js (مفاتيح about_*) -->
     <div class="about-grid">
 
-      <!-- ✏️ EDIT: بطاقة المطور -->
+      <!-- Developer -->
       <section class="card about-card">
         <div class="about-card-icon" aria-hidden="true">
-          <!-- أيقونة المطور -->
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
             <circle cx="12" cy="7" r="4"/>
           </svg>
         </div>
+
         <h2 class="about-card-title" data-i18n="about_dev_title">المطور</h2>
 
-        <!-- ✏️ EDIT: استبدل هذا الـ SVG الصغير بصورة شخصية (مثال: <img src="avatar.png" class="about-avatar" alt="">) -->
-        <svg class="about-avatar" viewBox="0 0 120 120" role="img" aria-label="Developer avatar placeholder">
-          <rect width="120" height="120" rx="24" fill="var(--bg-active)"/>
-          <circle cx="60" cy="46" r="22" fill="var(--text-muted)" opacity="0.45"/>
-          <path d="M20 108c4-22 20-34 40-34s36 12 40 34" fill="var(--text-muted)" opacity="0.45"/>
-        </svg>
+        <!-- ✏️ EDIT: شعار/صورة المطور -->
+        <img class="about-avatar" src="images/logo.png" alt="Seif El-Deen logo" width="120" height="120">
 
-        <!-- ✏️ EDIT: الاسم والمسمى والوصف من مفاتيح about_name / about_role / about_bio -->
-        <div class="about-name" data-i18n="about_name">سيف</div>
-        <div class="about-role" data-i18n="about_role">مطور Full-stack</div>
-        <p class="about-text" data-i18n="about_bio">مطور ويب يحب بناء أدوات عملية وسريعة تعمل بدون إنترنت. أحوّل الأفكار إلى تطبيقات بسيطة وسهلة الصيانة.</p>
+        <div class="about-name" data-i18n="about_name">سيف الدين</div>
 
-        <h3 class="about-subtitle" data-i18n="about_skills_title">المهارات</h3>
+        <div class="about-role" data-i18n="about_role">
+          مطور برمجيات
+        </div>
+
+        <p class="about-text" data-i18n="about_bio">
+          مطور برمجيات مهتم بتصميم وتطوير التطبيقات العملية،
+          وبناء حلول بسيطة وفعالة باستخدام تقنيات الويب.
+          أؤمن بالتعلم المستمر وتحويل الأفكار إلى مشاريع
+          حقيقية قابلة للاستخدام والتطوير.
+        </p>
+
+        <h3 class="about-subtitle" data-i18n="about_skills_title">
+          التقنيات والمهارات
+        </h3>
+
         <div class="about-chips">
           <span class="about-chip" data-i18n="about_skill_js">JavaScript</span>
-          <span class="about-chip" data-i18n="about_skill_html">HTML</span>
-          <span class="about-chip" data-i18n="about_skill_css">CSS</span>
-          <span class="about-chip" data-i18n="about_skill_node">Node.js</span>
-          <span class="about-chip" data-i18n="about_skill_godot">Godot</span>
-          <span class="about-chip" data-i18n="about_skill_electron">Electron</span>
+          <span class="about-chip" data-i18n="about_skill_html">HTML 5</span>
+          <span class="about-chip" data-i18n="about_skill_css">CSS 3</span>
+          <span class="about-chip" data-i18n="about_skill_godot">Godot Engine</span>
+          <span class="about-chip" data-i18n="about_skill_cpp">C++ (ميكاترونكس)</span>
+          <span class="about-chip" data-i18n="about_skill_python">Python</span>
         </div>
       </section>
 
-      <!-- ✏️ EDIT: بطاقة معلومات البرنامج -->
+      <!-- Application Information -->
       <section class="card about-card">
         <div class="about-card-icon" aria-hidden="true">
-          <!-- أيقونة التطبيق -->
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="14" rx="2"/>
             <path d="M8 21h8M12 18v3"/>
           </svg>
         </div>
-        <h2 class="about-card-title" data-i18n="about_app_title">معلومات البرنامج</h2>
-        <p class="about-text" data-i18n="about_app_desc">نظام إدارة ونقاط بيع خفيف يعمل بالكامل في المتصفح، ويحفظ البيانات محليًا بدون إنترنت.</p>
-        <p class="about-text" data-i18n="about_tech_stack">التقنيات: HTML، CSS، JavaScript (Vanilla)، Chart.js، jsPDF، html2canvas، وElectron للنسخة المكتبية.</p>
+
+        <h2 class="about-card-title" data-i18n="about_app_title">
+          معلومات البرنامج
+        </h2>
+
+        <p class="about-text" data-i18n="about_app_desc">
+          نظام متكامل لإدارة المتاجر ونقاط البيع، يهدف إلى
+          تسهيل العمليات اليومية وتنظيم بيانات المتجر من
+          خلال واجهة واحدة سهلة الاستخدام.
+        </p>
+
+        <p class="about-text" data-i18n="about_app_features">
+          يوفر البرنامج أدوات لإدارة المبيعات والعملاء
+          والمنتجات والمخزون والمشتريات والمصاريف والديون،
+          بالإضافة إلى التقارير وسجل النشاط وتقفيل اليوم.
+        </p>
+
+        <p class="about-text" data-i18n="about_tech_stack">
+          تم تطوير البرنامج باستخدام HTML وCSS وJavaScript،
+          مع الاستعانة بمكتبات متخصصة للرسوم البيانية
+          وإنشاء التقارير والمستندات.
+        </p>
 
         <div class="about-version">
-          <span class="about-version-label" data-i18n="about_version_label">الإصدار</span>
-          <span class="about-version-value" data-i18n="about_version_value">1.0</span>
+          <span class="about-version-label" data-i18n="about_version_label">
+            الإصدار
+          </span>
+          <span class="about-version-value" data-i18n="about_version_value">
+            1.0
+          </span>
         </div>
       </section>
 
-      <!-- ✏️ EDIT: بطاقة التواصل — عدّل روابط href أدناه -->
+      <!-- Contact -->
       <section class="card about-card">
         <div class="about-card-icon" aria-hidden="true">
-          <!-- أيقونة التواصل -->
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
         </div>
-        <h2 class="about-card-title" data-i18n="about_contact_title">تواصل معي</h2>
+
+        <h2 class="about-card-title" data-i18n="about_contact_title">
+          التواصل
+        </h2>
+
+        <p class="about-text" data-i18n="about_contact_desc">
+          يمكنك التواصل معي أو الاطلاع على مشاريعي وأعمالي
+          من خلال الروابط التالية.
+        </p>
 
         <div class="about-links">
-          <!-- ✏️ EDIT: رابط GitHub -->
-          <a class="about-link" href="#" target="_blank" rel="noopener">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>
+
+          <!-- ضع رابط حساب GitHub الخاص بك -->
+          <a class="about-link" href="https://github.com/LorenzoGPE" target="_blank" rel="noopener noreferrer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>
+            </svg>
             <span data-i18n="about_contact_github">GitHub</span>
           </a>
 
-          <!-- ✏️ EDIT: رابط واتساب -->
-          <a class="about-link" href="#" target="_blank" rel="noopener">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/></svg>
-            <span data-i18n="about_contact_whatsapp">WhatsApp</span>
+          <!-- ضع رابط بريدك الإلكتروني -->
+          <a class="about-link" href="mailto:seifreact819@gmail.com">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"/>
+              <path d="m22 7-10 6L2 7"/>
+            </svg>
+            <span data-i18n="about_contact_email" dir="ltr">seifreact819@gmail.com</span>
           </a>
 
-          <!-- ✏️ EDIT: رابط البريد الإلكتروني -->
-          <a class="about-link" href="#" target="_blank" rel="noopener">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-            <span data-i18n="about_contact_email">البريد الإلكتروني</span>
-          </a>
-
-          <!-- ✏️ EDIT: رابط Twitter / X -->
-          <a class="about-link" href="#" target="_blank" rel="noopener">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16M20 4L4 20"/></svg>
-            <span data-i18n="about_contact_twitter">Twitter / X</span>
-          </a>
-
-          <!-- ✏️ EDIT: رابط الموقع الشخصي -->
-          <a class="about-link" href="#" target="_blank" rel="noopener">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg>
+          <!-- ضع رابط Portfolio الخاص بك -->
+          <a class="about-link" href="https://lorenzogpe.github.io/Seif-El-Deen-s-Protofolio/" target="_blank" rel="noopener noreferrer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>
+            </svg>
             <span data-i18n="about_contact_portfolio">الموقع الشخصي</span>
           </a>
+
         </div>
 
-        <p class="about-note" data-i18n="about_edit_note">عدّل الروابط والنصوص من about.html مباشرة (كل عنصر معلّم بتعليق EDIT).</p>
+        <p class="about-note" data-i18n="about_edit_note">
+          تم تطوير هذا البرنامج بهدف تقديم تجربة عملية
+          ومنظمة لإدارة المتاجر والعمليات اليومية.
+        </p>
       </section>
 
     </div>

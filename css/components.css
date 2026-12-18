@@ -1137,6 +1137,8 @@ html[dir="ltr"] .cell-actions {
   border-radius: var(--radius-md);
   align-self: center;
   margin: 6px 0;
+  object-fit: cover;
+  display: block;
 }
 
 .about-name {

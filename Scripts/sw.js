@@ -5,7 +5,7 @@
 // التطبيق لا يعتمد على Service Worker في أي وظيفة أساسية.
 // ============================================
 
-const CACHE_NAME = "store-manager-v5";
+const CACHE_NAME = "store-manager-v6";
 
 const ASSETS = [
   "./",
@@ -30,6 +30,7 @@ const ASSETS = [
   "css/print.css",
   "manifest.json",
   "icon.svg",
+  "images/logo.png",
   "Fonts/IBMPlexSansArabic-Regular.woff2",
   "Fonts/IBMPlexSansArabic-Medium.woff2",
   "Fonts/IBMPlexSansArabic-SemiBold.woff2",
