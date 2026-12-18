@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-title-key="title_test">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الاختبارات - نظام الإدارة</title>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../Scripts/lib/chart.umd.min.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span data-i18n="app_name">نظام الإدارة</span>
+    </div>
+    <a href="../index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
+    <a href="../dashboard.html" class="nav-item" data-i18n="nav_dashboard">لوحة التحكم</a>
+    <a href="../salesLog.html" class="nav-item" data-i18n="nav_sales_log">سجل المبيعات</a>
+    <a href="../customers.html" class="nav-item" data-i18n="nav_customers">العملاء</a>
+    <a href="../productsAdjustMenu.html" class="nav-item" data-i18n="nav_inventory">المخزون والمنتجات</a>
+    <a href="../purchases.html" class="nav-item" data-i18n="nav_purchases">المشتريات</a>
+    <a href="../expenses.html" class="nav-item" data-i18n="nav_expenses">المصاريف</a>
+    <a href="../debts.html" class="nav-item" data-i18n="nav_debts">الديون (آجل)</a>
+    <a href="../closing.html" class="nav-item" data-i18n="nav_closing">تقفيل اليوم</a>
+    <a href="../auditLog.html" class="nav-item" data-i18n="nav_audit">سجل النشاط</a>
+    <a href="../settings.html" class="nav-item" data-i18n="nav_settings">الإعدادات</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title" data-i18n="test_page_title">اختبارات النظام</h1>
+      <p class="page-desc" data-i18n="test_page_desc">اختبارات منطقية للدوال الأساسية (بدون واجهة).</p>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <strong id="testSummary" style="font-family: var(--font-mono); font-size: 14px;">-</strong>
+        <button class="btn-secondary" id="runTestsBtn" data-i18n="test_run_btn">إعادة تشغيل الاختبارات</button>
+      </div>
+      <p style="margin-top:10px; font-size:12px; color: var(--text-muted);" data-i18n="test_note">يتم حفظ واسترجاع نسخة من localStorage قبل وبعد الاختبارات.</p>
+    </div>
+
+    <div class="table-container">
+      <table class="products-table">
+        <thead>
+          <tr>
+            <th style="width:70px; text-align:center;">#</th>
+            <th style="width:120px; text-align:center;" data-i18n="test_th_status">الحالة</th>
+            <th data-i18n="test_th_name">الاختبار</th>
+            <th data-i18n="test_th_details">التفاصيل</th>
+          </tr>
+        </thead>
+        <tbody id="testResultsBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="../Scripts/i18n.js"></script>
+  <script src="../Scripts/GlobalScript.js"></script>
+  <script src="../Scripts/SaveScript.js"></script>
+  <script src="testsScript.js"></script>
+</body>
+</html>

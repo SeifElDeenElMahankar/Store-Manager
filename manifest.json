@@ -1,0 +1,22 @@
+{
+  "_comment": "PWA metadata for browser usage only. When packaging as Desktop (Electron/Tauri), manifest.json, sw.js and icon.svg may be excluded; the app does not depend on the Service Worker.",
+  "name": "نظام الإدارة - نقطة البيع",
+  "short_name": "نظام الإدارة",
+  "description": "نظام إدارة مبيعات ومخزون يعمل بدون إنترنت",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F9FAFB",
+  "theme_color": "#2563EB",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

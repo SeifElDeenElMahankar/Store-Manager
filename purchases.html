@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-title-key="title_purchases">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>المشتريات - نظام الإدارة</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span data-i18n="app_name">نظام الإدارة</span>
+    </div>
+    <a href="index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
+    <a href="dashboard.html" class="nav-item" data-i18n="nav_dashboard">لوحة التحكم</a>
+    <a href="salesLog.html" class="nav-item" data-i18n="nav_sales_log">سجل المبيعات</a>
+    <a href="customers.html" class="nav-item" data-i18n="nav_customers">العملاء</a>
+    <a href="productsAdjustMenu.html" class="nav-item" data-i18n="nav_inventory">المخزون والمنتجات</a>
+    <a href="purchases.html" class="nav-item active" data-i18n="nav_purchases">المشتريات</a>
+    <a href="expenses.html" class="nav-item" data-i18n="nav_expenses">المصاريف</a>
+    <a href="debts.html" class="nav-item" data-i18n="nav_debts">الديون (آجل)</a>
+    <a href="closing.html" class="nav-item" data-i18n="nav_closing">تقفيل اليوم</a>
+    <a href="auditLog.html" class="nav-item" data-i18n="nav_audit">سجل النشاط</a>
+    <a href="settings.html" class="nav-item" data-i18n="nav_settings">الإعدادات</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title" data-i18n="purchases_page_title">المشتريات (توريد)</h1>
+      <p class="page-desc" data-i18n="purchases_page_desc">إضافة بضاعة جديدة للمخزون وتحديث سعر الشراء تلقائيًا.</p>
+    </div>
+
+    <div class="card" style="max-width: 600px; margin-bottom: 24px;">
+      <h2 class="card-title" data-i18n="purchases_new_title">توريد جديد</h2>
+
+      <label for="purchaseProduct" style="display:block; margin-bottom:6px; font-size:13px;" data-i18n="purchases_product_label">المنتج:</label>
+      <select class="nameArea" id="purchaseProduct" onchange="updateProductInfo()"></select>
+
+      <div id="productInfo" style="font-size:12px; color: var(--text-muted); margin-bottom:12px;"></div>
+
+      <label for="purchaseQty" style="display:block; margin-bottom:6px; font-size:13px;" data-i18n="purchases_qty_label">الكمية المضافة:</label>
+      <input type="number" class="nameArea" id="purchaseQty" min="1" data-i18n-placeholder="purchases_qty_ph" placeholder="مثال: 50">
+
+      <label for="purchaseUnitCost" style="display:block; margin-bottom:6px; font-size:13px;" data-i18n="purchases_cost_label">سعر الشراء للوحدة:</label>
+      <input type="number" class="nameArea" id="purchaseUnitCost" min="0" step="0.01" data-i18n-placeholder="purchases_cost_ph" placeholder="مثال: 12">
+
+      <label for="purchaseSupplier" style="display:block; margin-bottom:6px; font-size:13px;" data-i18n="purchases_supplier_label">المورد (اختياري):</label>
+      <input type="text" class="nameArea" id="purchaseSupplier" data-i18n-placeholder="purchases_supplier_ph" placeholder="اسم المورد">
+
+      <label for="purchaseNote" style="display:block; margin-bottom:6px; font-size:13px;" data-i18n="purchases_note_label">ملاحظة (اختياري):</label>
+      <input type="text" class="nameArea" id="purchaseNote" data-i18n-placeholder="purchases_note_ph" placeholder="ملاحظة">
+
+      <button class="submitBtn" onclick="addPurchaseUI()" data-i18n="purchases_submit">تسجيل التوريد</button>
+    </div>
+
+    <div class="table-container">
+      <div class="table-toolbar">
+        <h2 class="card-title" style="margin:0; padding:0; border:none;" data-i18n="purchases_log_title">سجل المشتريات</h2>
+        <span style="font-family: var(--font-mono); font-weight:600; color: var(--text-muted);">
+          <span data-i18n="purchases_total_label">الإجمالي:</span> <span id="totalPurchases">0</span> <span data-i18n="currency">ج.م</span>
+        </span>
+      </div>
+      <table class="products-table">
+        <thead>
+          <tr>
+            <th style="width:50px; text-align:center;">#</th>
+            <th data-i18n="purchases_th_product">المنتج</th>
+            <th style="width:90px;" data-i18n="purchases_th_qty">الكمية</th>
+            <th style="width:110px;" data-i18n="purchases_th_cost">سعر الشراء</th>
+            <th style="width:110px;" data-i18n="purchases_th_total">الإجمالي</th>
+            <th style="width:110px;" data-i18n="purchases_th_date">التاريخ</th>
+            <th data-i18n="purchases_th_supplier">المورد</th>
+          </tr>
+        </thead>
+        <tbody id="purchasesBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="Scripts/i18n.js"></script>
+  <script src="Scripts/GlobalScript.js"></script>
+  <script src="Scripts/SaveScript.js"></script>
+  <script src="Scripts/purchasesScript.js"></script>
+</body>
+</html>

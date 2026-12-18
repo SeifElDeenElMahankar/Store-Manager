@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-title-key="title_dashboard">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة التحكم - نظام الإدارة</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="Scripts/lib/chart.umd.min.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span data-i18n="app_name">نظام الإدارة</span>
+    </div>
+    <a href="index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
+    <a href="dashboard.html" class="nav-item active" data-i18n="nav_dashboard">لوحة التحكم</a>
+    <a href="salesLog.html" class="nav-item" data-i18n="nav_sales_log">سجل المبيعات</a>
+    <a href="customers.html" class="nav-item" data-i18n="nav_customers">العملاء</a>
+    <a href="productsAdjustMenu.html" class="nav-item" data-i18n="nav_inventory">المخزون والمنتجات</a>
+    <a href="purchases.html" class="nav-item" data-i18n="nav_purchases">المشتريات</a>
+    <a href="expenses.html" class="nav-item" data-i18n="nav_expenses">المصاريف</a>
+    <a href="debts.html" class="nav-item" data-i18n="nav_debts">الديون (آجل)</a>
+    <a href="closing.html" class="nav-item" data-i18n="nav_closing">تقفيل اليوم</a>
+    <a href="auditLog.html" class="nav-item" data-i18n="nav_audit">سجل النشاط</a>
+    <a href="settings.html" class="nav-item" data-i18n="nav_settings">الإعدادات</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; gap: 16px;">
+      <div>
+        <h1 class="page-title" data-i18n="dashboard_page_title">لوحة التحكم</h1>
+        <p class="page-desc" data-i18n="dashboard_page_desc">نظرة شاملة وأرباح حقيقية.</p>
+      </div>
+      <button class="btn-secondary" onclick="printDashboardReport()" data-i18n="dashboard_print_btn">🖨️ طباعة التقرير</button>
+    </div>
+
+    <!-- Row 1 - Money -->
+    <div class="dashboard-grid">
+      <div class="kpi-card" style="border-color: var(--success);">
+        <span class="kpi-title" data-i18n="kpi_net_profit">صافي الربح (مستحق)</span>
+        <span class="kpi-value" id="kpiNetProfit" style="color: var(--success);"></span>
+        <span style="font-size: 11px; color: var(--text-muted);" data-i18n="kpi_net_profit_note">يشمل الآجل</span>
+      </div>
+      <div class="kpi-card" style="border-color: var(--primary);">
+        <span class="kpi-title" data-i18n="kpi_cash">الكاش الفعلي</span>
+        <span class="kpi-value" id="kpiCash" style="color: var(--primary);"></span>
+        <span style="font-size: 11px; color: var(--text-muted);" data-i18n="kpi_cash_note">اللي دخل جيبك فعلاً</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="kpi_revenue">إجمالي الإيرادات</span>
+        <span class="kpi-value" id="kpiRevenue"></span>
+      </div>
+      <div class="kpi-card" style="border-color: var(--danger);">
+        <span class="kpi-title" data-i18n="kpi_expenses">مصاريف التشغيل</span>
+        <span class="kpi-value" id="kpiExpenses" style="color: var(--danger);"></span>
+      </div>
+    </div>
+
+    <!-- Row 2 - Ops -->
+    <div class="dashboard-grid">
+      <div class="kpi-card" style="border-color: var(--warning);">
+        <span class="kpi-title" data-i18n="kpi_debts">ديون معلقة</span>
+        <span class="kpi-value" id="kpiDebts" style="color: var(--warning);"></span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="kpi_inventory">قيمة المخزون</span>
+        <span class="kpi-value" id="kpiInventory"></span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="kpi_transactions">عدد العمليات</span>
+        <span class="kpi-value" id="kpiTransactions">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="kpi_products">عدد المنتجات</span>
+        <span class="kpi-value" id="kpiProducts">0</span>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h2 class="card-title" data-i18n="chart_last7_title">إيرادات آخر 7 أيام</h2>
+        <div style="height: 250px; width: 100%;">
+          <canvas id="salesChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h2 class="card-title" data-i18n="chart_top_products_title">المنتجات الأكثر مبيعاً</h2>
+        <div style="height: 250px; width: 100%;">
+          <canvas id="topProductsChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter + Feasibility -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="card-title" style="margin: 0; padding: 0; border: none;" data-i18n="chart_products_sales_title">مبيعات المنتجات</h2>
+          <div class="filter-buttons">
+            <button class="filter-btn" onclick="updateFilteredChart('day', this)" data-i18n="chart_filter_day">اليوم</button>
+            <button class="filter-btn active" onclick="updateFilteredChart('week', this)" data-i18n="chart_filter_week">الأسبوع</button>
+            <button class="filter-btn" onclick="updateFilteredChart('month', this)" data-i18n="chart_filter_month">الشهر</button>
+            <button class="filter-btn" onclick="updateFilteredChart('year', this)" data-i18n="chart_filter_year">السنة</button>
+          </div>
+        </div>
+        <div style="height: 250px; width: 100%; margin-top: 16px;">
+          <canvas id="filteredChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h2 class="card-title" data-i18n="chart_feasibility_title">دراسة جدوى المنتجات (حسب الربح)</h2>
+        <div class="feasibility-list" id="feasibilityList"></div>
+      </div>
+    </div>
+
+    <!-- Insights -->
+    <div class="insights-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+      <div class="card">
+        <h2 class="card-title" style="color: var(--danger);" data-i18n="insights_low_title">⚠️ تنبيهات النواقص</h2>
+        <ul class="insights-list" id="lowStockList"></ul>
+      </div>
+      <div class="card">
+        <h2 class="card-title" style="color: var(--warning);" data-i18n="insights_dead_title">💤 منتجات راكدة</h2>
+        <ul class="insights-list" id="deadStockList"></ul>
+      </div>
+      <div class="card">
+        <h2 class="card-title" data-i18n="insights_recent_title">🕒 آخر العمليات</h2>
+        <ul class="insights-list" id="recentSalesList"></ul>
+      </div>
+    </div>
+  </main>
+
+  <script src="Scripts/i18n.js"></script>
+  <script src="Scripts/GlobalScript.js"></script>
+  <script src="Scripts/SaveScript.js"></script>
+  <script src="Scripts/dashboardScript.js"></script>
+</body>
+</html>

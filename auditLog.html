@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-title-key="title_audit">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سجل النشاط - نظام الإدارة</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span data-i18n="app_name">نظام الإدارة</span>
+    </div>
+    <a href="index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
+    <a href="dashboard.html" class="nav-item" data-i18n="nav_dashboard">لوحة التحكم</a>
+    <a href="salesLog.html" class="nav-item" data-i18n="nav_sales_log">سجل المبيعات</a>
+    <a href="customers.html" class="nav-item" data-i18n="nav_customers">العملاء</a>
+    <a href="productsAdjustMenu.html" class="nav-item" data-i18n="nav_inventory">المخزون والمنتجات</a>
+    <a href="purchases.html" class="nav-item" data-i18n="nav_purchases">المشتريات</a>
+    <a href="expenses.html" class="nav-item" data-i18n="nav_expenses">المصاريف</a>
+    <a href="debts.html" class="nav-item" data-i18n="nav_debts">الديون (آجل)</a>
+    <a href="closing.html" class="nav-item" data-i18n="nav_closing">تقفيل اليوم</a>
+    <a href="auditLog.html" class="nav-item active" data-i18n="nav_audit">سجل النشاط</a>
+    <a href="settings.html" class="nav-item" data-i18n="nav_settings">الإعدادات</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title" data-i18n="audit_page_title">سجل النشاط</h1>
+      <p class="page-desc" data-i18n="audit_page_desc">كل الأحداث المهمة في النظام.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: 24px;">
+      <div class="filters-grid">
+        <div class="filter-field">
+          <label for="auditFilterAction" data-i18n="audit_th_action">الحدث</label>
+          <select class="nameArea" id="auditFilterAction" onchange="renderAuditLog()">
+            <option value="" data-i18n="audit_filter_all">كل الأحداث</option>
+            <option value="sale_add" data-i18n="audit_sale_add">إضافة بيع</option>
+            <option value="sale_return" data-i18n="audit_sale_return">مرتجع بيع</option>
+            <option value="sale_delete" data-i18n="audit_sale_delete">حذف بيع</option>
+            <option value="product_add" data-i18n="audit_product_add">إضافة منتج</option>
+            <option value="product_edit" data-i18n="audit_product_edit">تعديل منتج</option>
+            <option value="product_delete" data-i18n="audit_product_delete">حذف منتج</option>
+            <option value="expense_add" data-i18n="audit_expense_add">إضافة مصروف</option>
+            <option value="expense_delete" data-i18n="audit_expense_delete">حذف مصروف</option>
+            <option value="debt_add" data-i18n="audit_debt_add">إضافة دين</option>
+            <option value="debt_collect" data-i18n="audit_debt_collect">تحصيل دين</option>
+            <option value="purchase_add" data-i18n="audit_purchase_add">إضافة توريد</option>
+            <option value="closing_save" data-i18n="audit_closing_save">حفظ تقفيل</option>
+            <option value="settings_change" data-i18n="audit_settings_change">تغيير إعدادات</option>
+            <option value="import_backup" data-i18n="audit_import_backup">استيراد نسخة</option>
+            <option value="customer_add" data-i18n="audit_customer_add">إضافة عميل</option>
+            <option value="customer_edit" data-i18n="audit_customer_edit">تعديل عميل</option>
+            <option value="customer_delete" data-i18n="audit_customer_delete">حذف عميل</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="auditSearch" data-i18n="audit_th_details">التفاصيل</label>
+          <input type="text" class="nameArea" id="auditSearch" oninput="renderAuditLog()" data-i18n-placeholder="audit_filter_search_ph" placeholder="بحث في التفاصيل...">
+        </div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="products-table audit-table">
+        <thead>
+          <tr>
+            <th style="width:50px; text-align:center;">#</th>
+            <th style="width:150px;" data-i18n="audit_th_date">التاريخ/الوقت</th>
+            <th style="width:160px;" data-i18n="audit_th_action">الحدث</th>
+            <th data-i18n="audit_th_details">التفاصيل</th>
+          </tr>
+        </thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="Scripts/i18n.js"></script>
+  <script src="Scripts/GlobalScript.js"></script>
+  <script src="Scripts/SaveScript.js"></script>
+  <script src="Scripts/auditLogScript.js"></script>
+</body>
+</html>

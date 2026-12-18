@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-title-key="title_settings">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الإعدادات - الإدارة</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span data-i18n="app_name">نظام الإدارة</span>
+    </div>
+    <a href="index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
+    <a href="dashboard.html" class="nav-item" data-i18n="nav_dashboard">لوحة التحكم</a>
+    <a href="salesLog.html" class="nav-item" data-i18n="nav_sales_log">سجل المبيعات</a>
+    <a href="customers.html" class="nav-item" data-i18n="nav_customers">العملاء</a>
+    <a href="productsAdjustMenu.html" class="nav-item" data-i18n="nav_inventory">المخزون والمنتجات</a>
+    <a href="purchases.html" class="nav-item" data-i18n="nav_purchases">المشتريات</a>
+    <a href="expenses.html" class="nav-item" data-i18n="nav_expenses">المصاريف</a>
+    <a href="debts.html" class="nav-item" data-i18n="nav_debts">الديون (آجل)</a>
+    <a href="closing.html" class="nav-item" data-i18n="nav_closing">تقفيل اليوم</a>
+    <a href="auditLog.html" class="nav-item" data-i18n="nav_audit">سجل النشاط</a>
+    <a href="settings.html" class="nav-item active" data-i18n="nav_settings">الإعدادات</a>
+  </aside>
+
+  <main class="main-content" style="max-width: 800px;">
+    <div class="page-header">
+      <h1 class="page-title" data-i18n="settings_page_title">إعدادات النظام</h1>
+      <p class="page-desc" data-i18n="settings_page_desc">تخصيص تفضيلات البرنامج وإدارة البيانات.</p>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row">
+        <div class="settings-label">
+          <span data-i18n="settings_language">اللغة</span>
+          <small data-i18n="settings_language_desc">لغة الواجهة والاتجاه</small>
+        </div>
+        <select id="languageSelect" class="settings-input">
+          <option value="ar" data-i18n="settings_lang_ar">العربية</option>
+          <option value="en" data-i18n="settings_lang_en">English</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span data-i18n="settings_dark">الوضع الليلي</span>
+          <small data-i18n="settings_dark_desc">تغيير المظهر لتقليل إجهاد العين</small>
+        </div>
+        <label class="switch" for="themeToggle">
+          <input type="checkbox" id="themeToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span data-i18n="settings_store_name">اسم المتجر</span>
+          <small data-i18n="settings_store_name_desc">يظهر في التقارير</small>
+        </div>
+        <input type="text" id="storeName" class="settings-input" data-i18n-placeholder="settings_store_name_ph" placeholder="اسم المتجر">
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span data-i18n="settings_currency">العملة</span>
+        </div>
+        <select id="storeCurrency" class="settings-input">
+          <option value="EGP" data-i18n="settings_currency_egp_option">جنيه مصري (EGP)</option>
+          <option value="SAR" data-i18n="settings_currency_sar_option">ريال سعودي (SAR)</option>
+          <option value="USD" data-i18n="settings_currency_usd_option">دولار أمريكي (USD)</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span data-i18n="country_code">كود الدولة</span>
+          <small data-i18n="country_code_desc">يُستخدم لتحويل أرقام واتساب (مثال: 20، 966، 971)</small>
+        </div>
+        <input type="text" id="countryCode" class="settings-input" inputmode="numeric" maxlength="4" data-i18n-placeholder="country_code_ph" placeholder="20">
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row">
+        <div class="settings-label">
+          <span data-i18n="settings_pin">قفل PIN</span>
+          <small data-i18n="settings_pin_desc">حماية النظام برمز من 4-6 أرقام (يُخزَّن كنص غير مشفر)</small>
+          <small><span data-i18n="settings_pin_status">الحالة:</span> <strong id="pinStatus">-</strong></small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input type="password" id="pinInput" class="settings-input" inputmode="numeric" maxlength="6" autocomplete="off" data-i18n-placeholder="settings_pin_new_ph" placeholder="PIN جديد (4-6 أرقام)" style="width:190px;">
+          <button class="btn-secondary" id="pinSetBtn" data-i18n="settings_pin_set_btn">تعيين PIN</button>
+          <button class="btn-secondary" id="pinRemoveBtn" style="display:none;" data-i18n="settings_pin_remove_btn">إزالة PIN</button>
+          <button class="btn-danger" id="pinLockBtn" style="display:none;" data-i18n="settings_pin_lock_btn">قفل الآن</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row">
+        <div class="settings-label">
+          <span data-i18n="settings_backup">النسخ الاحتياطي</span>
+          <small data-i18n="settings_backup_desc">تصدير واستيراد البيانات</small>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <input type="file" id="importFile" accept=".json" style="display: none;">
+          <button class="btn-secondary" id="importBtn" data-i18n="settings_btn_import">استيراد</button>
+          <button class="btn-secondary" id="exportBtn" data-i18n="settings_btn_export">تصدير</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row">
+        <div class="settings-label">
+          <span style="color: var(--danger);" data-i18n="settings_reset">تصفير النظام</span>
+          <small data-i18n="settings_reset_desc">حذف جميع البيانات نهائياً</small>
+        </div>
+        <button class="btn-danger" id="resetBtn" data-i18n="settings_reset_btn">مسح الكل</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="Scripts/i18n.js"></script>
+  <script src="Scripts/GlobalScript.js"></script>
+  <script src="Scripts/SaveScript.js"></script>
+  <script src="Scripts/SettingsScript.js"></script>
+</body>
+</html>

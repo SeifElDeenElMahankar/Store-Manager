@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-title-key="title_sales_log">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سجل المبيعات - نظام الإدارة</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span data-i18n="app_name">نظام الإدارة</span>
+    </div>
+    <a href="index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
+    <a href="dashboard.html" class="nav-item" data-i18n="nav_dashboard">لوحة التحكم</a>
+    <a href="salesLog.html" class="nav-item active" data-i18n="nav_sales_log">سجل المبيعات</a>
+    <a href="customers.html" class="nav-item" data-i18n="nav_customers">العملاء</a>
+    <a href="productsAdjustMenu.html" class="nav-item" data-i18n="nav_inventory">المخزون والمنتجات</a>
+    <a href="purchases.html" class="nav-item" data-i18n="nav_purchases">المشتريات</a>
+    <a href="expenses.html" class="nav-item" data-i18n="nav_expenses">المصاريف</a>
+    <a href="debts.html" class="nav-item" data-i18n="nav_debts">الديون (آجل)</a>
+    <a href="closing.html" class="nav-item" data-i18n="nav_closing">تقفيل اليوم</a>
+    <a href="auditLog.html" class="nav-item" data-i18n="nav_audit">سجل النشاط</a>
+    <a href="settings.html" class="nav-item" data-i18n="nav_settings">الإعدادات</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title" data-i18n="saleslog_page_title">سجل المبيعات</h1>
+      <p class="page-desc" data-i18n="saleslog_page_desc">كل عمليات البيع مع الفلاتر والتصدير والطباعة.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: 24px;">
+      <h2 class="card-title" data-i18n="saleslog_filters_title">الفلاتر</h2>
+      <div class="filters-grid">
+        <div class="filter-field">
+          <label for="filterFrom" data-i18n="saleslog_from">من تاريخ</label>
+          <input type="date" class="nameArea" id="filterFrom" onchange="renderSalesLog()">
+        </div>
+        <div class="filter-field">
+          <label for="filterTo" data-i18n="saleslog_to">إلى تاريخ</label>
+          <input type="date" class="nameArea" id="filterTo" onchange="renderSalesLog()">
+        </div>
+        <div class="filter-field">
+          <label for="filterType" data-i18n="saleslog_th_type">النوع</label>
+          <select class="nameArea" id="filterType" onchange="renderSalesLog()">
+            <option value="" data-i18n="saleslog_type_all">كل الأنواع</option>
+            <option value="retail" data-i18n="sale_type_label_retail">قطاعي</option>
+            <option value="wholesale" data-i18n="sale_type_label_wholesale">جملة</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filterPayment" data-i18n="saleslog_th_payment">الدفع</label>
+          <select class="nameArea" id="filterPayment" onchange="renderSalesLog()">
+            <option value="" data-i18n="saleslog_payment_all">كل المدفوعات</option>
+            <option value="cash" data-i18n="payment_label_cash">نقدي</option>
+            <option value="credit" data-i18n="payment_label_credit">آجل</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filterCustomer" data-i18n="saleslog_th_customer">العميل</label>
+          <select class="nameArea" id="filterCustomer" onchange="renderSalesLog()">
+            <option value="" data-i18n="saleslog_customer_all">كل العملاء</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filterSearch" data-i18n="search_quick">بحث</label>
+          <input type="text" class="nameArea" id="filterSearch" oninput="renderSalesLog()" data-i18n-placeholder="saleslog_search_ph" placeholder="بحث باسم المنتج أو العميل...">
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid debts-grid">
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="saleslog_summary_count">عدد العمليات</span>
+        <span class="kpi-value" id="summaryCount">0</span>
+      </div>
+      <div class="kpi-card" style="border-color: var(--success);">
+        <span class="kpi-title" data-i18n="saleslog_summary_total">إجمالي المبيعات</span>
+        <span class="kpi-value" id="summaryTotal" style="color: var(--success);">0</span>
+      </div>
+      <div class="kpi-card" style="border-color: var(--warning);">
+        <span class="kpi-title" data-i18n="saleslog_summary_discounts">إجمالي الخصومات</span>
+        <span class="kpi-value" id="summaryDiscounts" style="color: var(--warning);">0</span>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-toolbar">
+        <h2 class="card-title" style="margin:0; padding:0; border:none;" data-i18n="saleslog_table_title">عمليات البيع</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-secondary" onclick="exportSalesCSV()" data-i18n="btn_export_csv">تصدير CSV</button>
+          <button class="btn-secondary" onclick="printSalesReport()" data-i18n="saleslog_print_btn">🖨️ طباعة تقرير A4</button>
+        </div>
+      </div>
+      <table class="products-table saleslog-table">
+        <thead>
+          <tr>
+            <th style="width:50px;" data-i18n="saleslog_th_id">رقم</th>
+            <th style="width:130px;" data-i18n="saleslog_th_datetime">التاريخ/الوقت</th>
+            <th data-i18n="saleslog_th_product">المنتج</th>
+            <th style="width:65px;" data-i18n="saleslog_th_qty">الكمية</th>
+            <th style="width:85px;" data-i18n="saleslog_th_price">السعر</th>
+            <th style="width:95px;" data-i18n="saleslog_th_subtotal">المجموع الفرعي</th>
+            <th style="width:85px;" data-i18n="saleslog_th_discount">الخصم</th>
+            <th style="width:95px;" data-i18n="saleslog_th_total">الإجمالي</th>
+            <th style="width:80px;" data-i18n="saleslog_th_type">النوع</th>
+            <th style="width:105px;" data-i18n="saleslog_th_payment">الدفع</th>
+            <th style="width:110px;" data-i18n="saleslog_th_customer">العميل</th>
+            <th style="width:210px;" data-i18n="saleslog_th_actions">إجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="salesBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="Scripts/i18n.js"></script>
+  <script src="Scripts/GlobalScript.js"></script>
+  <script src="Scripts/SaveScript.js"></script>
+  <script src="Scripts/salesLogScript.js"></script>
+</body>
+</html>

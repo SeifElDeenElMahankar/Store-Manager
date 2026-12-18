@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-title-key="title_closing">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تقفيل اليوم - نظام الإدارة</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="Scripts/lib/jspdf.umd.min.js"></script>
+  <script src="Scripts/lib/html2canvas.min.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span data-i18n="app_name">نظام الإدارة</span>
+    </div>
+    <a href="index.html" class="nav-item" data-i18n="nav_sales">شاشة البيع</a>
+    <a href="dashboard.html" class="nav-item" data-i18n="nav_dashboard">لوحة التحكم</a>
+    <a href="salesLog.html" class="nav-item" data-i18n="nav_sales_log">سجل المبيعات</a>
+    <a href="customers.html" class="nav-item" data-i18n="nav_customers">العملاء</a>
+    <a href="productsAdjustMenu.html" class="nav-item" data-i18n="nav_inventory">المخزون والمنتجات</a>
+    <a href="purchases.html" class="nav-item" data-i18n="nav_purchases">المشتريات</a>
+    <a href="expenses.html" class="nav-item" data-i18n="nav_expenses">المصاريف</a>
+    <a href="debts.html" class="nav-item" data-i18n="nav_debts">الديون (آجل)</a>
+    <a href="closing.html" class="nav-item active" data-i18n="nav_closing">تقفيل اليوم</a>
+    <a href="auditLog.html" class="nav-item" data-i18n="nav_audit">سجل النشاط</a>
+    <a href="settings.html" class="nav-item" data-i18n="nav_settings">الإعدادات</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title" data-i18n="closing_page_title">تقفيل اليوم</h1>
+      <p class="page-desc" data-i18n="closing_page_desc">ملخص شامل لليوم ومطابقة الكاش.</p>
+    </div>
+
+    <div class="dashboard-grid debts-grid">
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="closing_sales_cash">مبيعات نقدية</span>
+        <span class="kpi-value" id="sumCash" style="color: var(--success);">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="closing_sales_credit">مبيعات آجلة</span>
+        <span class="kpi-value" id="sumCredit" style="color: var(--warning);">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="closing_collections">تحصيلات اليوم</span>
+        <span class="kpi-value" id="sumCollections">0</span>
+      </div>
+    </div>
+
+    <div class="dashboard-grid debts-grid">
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="closing_returns_cash">مرتجعات (كاش)</span>
+        <span class="kpi-value" id="sumReturnsCash" style="color: var(--danger);">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="closing_expenses">مصاريف اليوم</span>
+        <span class="kpi-value" id="sumExpenses" style="color: var(--danger);">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title" data-i18n="closing_today_date">تاريخ اليوم</span>
+        <span class="kpi-value" id="todayDate" style="font-size: 18px;">-</span>
+      </div>
+    </div>
+
+    <div class="card" style="max-width: 500px; margin-bottom: 24px;">
+      <h2 class="card-title" data-i18n="closing_match_title">مطابقة الكاش</h2>
+
+      <label for="openingCash" style="display:block; margin-bottom:6px; font-size:13px;" data-i18n="closing_opening_label">كاش بداية اليوم (في الدرج):</label>
+      <input type="number" class="nameArea" id="openingCash" min="0" placeholder="0" oninput="recalcExpected()">
+
+      <label for="actualCash" style="display:block; margin-bottom:6px; font-size:13px;" data-i18n="closing_actual_label">الكاش الفعلي في الدرج الآن:</label>
+      <input type="number" class="nameArea" id="actualCash" min="0" placeholder="0" oninput="recalcExpected()">
+
+      <div style="background: var(--bg-app); padding: 16px; border-radius: var(--radius-md); margin: 16px 0;">
+        <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
+          <span style="font-size:13px; color: var(--text-muted);" data-i18n="closing_expected_label">المفروض يكون:</span>
+          <strong id="expectedCash" style="font-family: var(--font-mono);">0</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span style="font-size:13px; color: var(--text-muted);" data-i18n="closing_diff_label">الفرق:</span>
+          <strong id="cashDiff" style="font-family: var(--font-mono);">0</strong>
+        </div>
+      </div>
+
+      <button class="submitBtn" onclick="saveClosing()" data-i18n="closing_save_btn">حفظ تقفيل اليوم</button>
+      <button class="btn-secondary" style="width:100%; margin-top:8px;" onclick="printClosingReport()" data-i18n="closing_print_z">🖨️ طباعة تقرير اليوم (Z)</button>
+      <button class="btn-secondary" style="width:100%; margin-top:8px;" onclick="downloadClosingPDF()" data-i18n="closing_pdf_btn">⬇️ تحميل PDF (80mm)</button>
+    </div>
+
+    <div class="table-container">
+      <div class="table-toolbar">
+        <h2 class="card-title" style="margin:0; padding:0; border:none;" data-i18n="closing_log_title">سجل التقفيلات</h2>
+      </div>
+      <table class="products-table">
+        <thead>
+          <tr>
+            <th style="width:50px; text-align:center;">#</th>
+            <th style="width:120px;" data-i18n="closing_th_date">التاريخ</th>
+            <th data-i18n="closing_th_opening">بداية</th>
+            <th data-i18n="closing_th_expected">المتوقع</th>
+            <th data-i18n="closing_th_actual">الفعلي</th>
+            <th data-i18n="closing_th_diff">الفرق</th>
+          </tr>
+        </thead>
+        <tbody id="closingsBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="Scripts/i18n.js"></script>
+  <script src="Scripts/GlobalScript.js"></script>
+  <script src="Scripts/SaveScript.js"></script>
+  <script src="Scripts/closingScript.js"></script>
+</body>
+</html>
