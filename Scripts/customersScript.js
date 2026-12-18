@@ -28,14 +28,14 @@ function getCustomerStats(customer) {
     if (match) unpaid += Number(d.amount) || 0;
   }
 
-  for (let i = 0; i < products.length; i++) {
-    let s = products[i];
-    if (s.payment !== "credit") continue;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || inv.payment !== "credit") continue;
     let match = false;
-    if (s.customerId !== null && s.customerId !== undefined) {
-      match = Number(s.customerId) === Number(customer.id);
+    if (inv.customerId !== null && inv.customerId !== undefined) {
+      match = Number(inv.customerId) === Number(customer.id);
     } else {
-      match = String(s.customer || "").trim().toLowerCase() === String(customer.name || "").trim().toLowerCase();
+      match = String(inv.customer || "").trim().toLowerCase() === String(customer.name || "").trim().toLowerCase();
     }
     if (match) creditCount++;
   }
@@ -145,14 +145,16 @@ function saveCustomer() {
           if (legacyName) debts[i].customerId = customer.id;
         }
       }
-      for (let i = 0; i < products.length; i++) {
-        let matchesId = products[i].customerId !== null && products[i].customerId !== undefined &&
-          Number(products[i].customerId) === Number(customer.id);
-        let legacyName = (products[i].customerId === null || products[i].customerId === undefined) &&
-          String(products[i].customer || "").trim().toLowerCase() === oldLower;
+      for (let i = 0; i < invoices.length; i++) {
+        let inv = invoices[i];
+        if (!inv) continue;
+        let matchesId = inv.customerId !== null && inv.customerId !== undefined &&
+          Number(inv.customerId) === Number(customer.id);
+        let legacyName = (inv.customerId === null || inv.customerId === undefined) &&
+          String(inv.customer || "").trim().toLowerCase() === oldLower;
         if (matchesId || legacyName) {
-          products[i].customer = name;
-          if (legacyName) products[i].customerId = customer.id;
+          inv.customer = name;
+          if (legacyName) inv.customerId = customer.id;
         }
       }
       if (!saveAll()) {
@@ -230,10 +232,11 @@ function deleteCustomer(id) {
         debts[i].customerId = null;
       }
     }
-    for (let i = 0; i < products.length; i++) {
-      if (products[i].customerId !== null && products[i].customerId !== undefined &&
-          Number(products[i].customerId) === Number(id)) {
-        products[i].customerId = null;
+    for (let i = 0; i < invoices.length; i++) {
+      let inv = invoices[i];
+      if (inv && inv.customerId !== null && inv.customerId !== undefined &&
+          Number(inv.customerId) === Number(id)) {
+        inv.customerId = null;
       }
     }
     if (!saveAll()) {

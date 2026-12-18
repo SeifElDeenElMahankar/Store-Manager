@@ -212,7 +212,7 @@ function validateBackupData(data) {
   for (let i = 0; i < keys.length; i++) {
     if (typeof data[keys[i]] !== "string") return false;
   }
-  let arrayKeys = ["products", "totalProducts", "expenses", "debts", "purchases", "returns", "closings", "customers", "auditLog"];
+  let arrayKeys = ["invoices", "products", "totalProducts", "expenses", "debts", "purchases", "returns", "closings", "customers", "auditLog"];
   for (let i = 0; i < arrayKeys.length; i++) {
     let key = arrayKeys[i];
     if (data[key] === undefined) continue;
@@ -220,12 +220,9 @@ function validateBackupData(data) {
     try { parsed = JSON.parse(data[key]); } catch (e) { return false; }
     if (!Array.isArray(parsed)) return false;
   }
-  let required = ["products", "totalProducts"];
-  for (let i = 0; i < required.length; i++) {
-    let key = required[i];
-    if (data[key] === undefined) return false;
-  }
-  let numberKeys = ["nextProductId", "nextSaleId", "nextExpenseId", "nextDebtId", "nextPurchaseId", "nextReturnId", "nextClosingId", "nextCustomerId", "nextAuditId"];
+  if (data.totalProducts === undefined) return false;
+  if (data.invoices === undefined && data.products === undefined) return false;
+  let numberKeys = ["nextProductId", "nextInvoiceId", "nextSaleId", "nextExpenseId", "nextDebtId", "nextPurchaseId", "nextReturnId", "nextClosingId", "nextCustomerId", "nextAuditId"];
   for (let i = 0; i < numberKeys.length; i++) {
     let key = numberKeys[i];
     if (data[key] === undefined) continue;

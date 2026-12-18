@@ -2,7 +2,7 @@
 // SaveScript.js - حفظ/تحميل البيانات + الترحيل
 // ============================================
 
-let CURRENT_SCHEMA_VERSION = "3";
+let CURRENT_SCHEMA_VERSION = "4";
 
 function safeSetItem(key, value, silent) {
   try {
@@ -19,10 +19,10 @@ function safeSetItem(key, value, silent) {
 
 function saveAll() {
   let items = [
-    ["products", JSON.stringify(products)],
+    ["invoices", JSON.stringify(invoices)],
     ["totalProducts", JSON.stringify(totalProducts)],
     ["nextProductId", JSON.stringify(nextProductId)],
-    ["nextSaleId", JSON.stringify(nextSaleId)],
+    ["nextInvoiceId", JSON.stringify(nextInvoiceId)],
     ["expenses", JSON.stringify(expenses)],
     ["nextExpenseId", JSON.stringify(nextExpenseId)],
     ["debts", JSON.stringify(debts)],
@@ -118,10 +118,13 @@ function getSchemaVersion() {
   return (isFinite(num) && num > 0) ? num : 1;
 }
 
-// ترحيل البيانات القديمة إلى schema_version = 3
+// ترحيل البيانات القديمة إلى schema_version = 4
 function migrateIfNeeded() {
   let version = getSchemaVersion();
-  if (version >= 3) return false;
+  if (version >= 4) return false;
+
+  let legacyProducts = readSavedValue("products", [], "array");
+  let legacyNextSaleId = readSavedValue("nextSaleId", 0, "number");
 
   if (version < 2) {
     // المنتجات: التأكد من وجود حقول الأسعار/الكمية الافتراضية
@@ -137,20 +140,20 @@ function migrateIfNeeded() {
     }
 
     // المبيعات القديمة: إضافة حقول الخصم/العميل/سعر الوحدة بقيم افتراضية
-    if (Array.isArray(products)) {
-      for (let i = 0; i < products.length; i++) {
-        let s = products[i];
-        if (!s) continue;
-        let num = Number(s.num) || 0;
-        let total = Number(s.total) || 0;
-        if (s.price === undefined || s.price === null) {
-          s.price = num > 0 ? Math.round((total / num) * 100) / 100 : 0;
+    if (Array.isArray(legacyProducts)) {
+      for (let i = 0; i < legacyProducts.length; i++) {
+        let sale = legacyProducts[i];
+        if (!sale) continue;
+        let num = Number(sale.num) || 0;
+        let total = Number(sale.total) || 0;
+        if (sale.price === undefined || sale.price === null) {
+          sale.price = num > 0 ? Math.round((total / num) * 100) / 100 : 0;
         }
-        if (s.subtotal === undefined || s.subtotal === null) s.subtotal = total;
-        if (s.discountType === undefined) s.discountType = null;
-        if (s.discountValue === undefined || s.discountValue === null) s.discountValue = 0;
-        if (s.discountAmount === undefined || s.discountAmount === null) s.discountAmount = 0;
-        if (s.customerId === undefined) s.customerId = null;
+        if (sale.subtotal === undefined || sale.subtotal === null) sale.subtotal = total;
+        if (sale.discountType === undefined) sale.discountType = null;
+        if (sale.discountValue === undefined || sale.discountValue === null) sale.discountValue = 0;
+        if (sale.discountAmount === undefined || sale.discountAmount === null) sale.discountAmount = 0;
+        if (sale.customerId === undefined) sale.customerId = null;
       }
     }
 
@@ -194,16 +197,117 @@ function migrateIfNeeded() {
     }
   }
 
-  saveAll();
+  if (version < 4) {
+    // v4: تحويل المبيعات القديمة (products) إلى فواتير متعددة الأصناف (invoices)
+    if (!Array.isArray(invoices)) invoices = [];
+    let usedIds = {};
+    let maxInvoiceId = 0;
+    for (let i = 0; i < invoices.length; i++) {
+      let inv = invoices[i];
+      if (!inv) continue;
+      let id = Number(inv.id);
+      if (Number.isFinite(id) && id > 0) {
+        usedIds[Math.floor(id)] = true;
+        if (id > maxInvoiceId) maxInvoiceId = Math.floor(id);
+      }
+    }
+
+    if (Array.isArray(legacyProducts)) {
+      for (let i = 0; i < legacyProducts.length; i++) {
+        let sale = legacyProducts[i];
+        if (!sale) continue;
+        let invId = Number(sale.id);
+        if (!Number.isFinite(invId) || invId <= 0 || usedIds[Math.floor(invId)]) {
+          invId = ++maxInvoiceId;
+        } else {
+          invId = Math.floor(invId);
+          if (invId > maxInvoiceId) maxInvoiceId = invId;
+        }
+        usedIds[invId] = true;
+
+        let qty = Number(sale.num) || 0;
+        let total = Number(sale.total) || 0;
+        let price = (sale.price !== undefined && sale.price !== null && isFinite(Number(sale.price)))
+          ? Number(sale.price)
+          : (qty > 0 ? Math.round((total / qty) * 100) / 100 : 0);
+        let subtotal = (sale.subtotal !== undefined && sale.subtotal !== null && isFinite(Number(sale.subtotal)))
+          ? Number(sale.subtotal)
+          : total;
+        let cost = (sale.cost !== undefined && sale.cost !== null && isFinite(Number(sale.cost)))
+          ? Number(sale.cost)
+          : 0;
+        let itemType = sale.type === "wholesale" ? "wholesale" : "retail";
+        let item = { name: sale.name || "", num: qty, cost: cost, price: price, subtotal: subtotal, type: itemType };
+        invoices.push({
+          id: invId,
+          items: [item],
+          subtotal: subtotal,
+          discountType: sale.discountType || null,
+          discountValue: Number(sale.discountValue) || 0,
+          discountAmount: (sale.discountAmount !== undefined && sale.discountAmount !== null && isFinite(Number(sale.discountAmount)))
+            ? Number(sale.discountAmount)
+            : 0,
+          total: total,
+          type: itemType,
+          payment: sale.payment === "credit" ? "credit" : "cash",
+          customer: sale.customer || null,
+          customerId: (sale.customerId !== undefined) ? sale.customerId : null,
+          date: sale.date || new Date().toISOString()
+        });
+      }
+    }
+
+    let nextId = Number(nextInvoiceId) || 0;
+    if (legacyNextSaleId > nextId) nextId = legacyNextSaleId;
+    if (maxInvoiceId > nextId) nextId = maxInvoiceId;
+    nextInvoiceId = nextId;
+
+    // ترحيل المراجع: saleId -> invoiceId + إضافة itemName للمرتجعات
+    if (Array.isArray(debts)) {
+      for (let i = 0; i < debts.length; i++) {
+        let d = debts[i];
+        if (!d) continue;
+        if (d.saleId !== undefined) {
+          if (d.invoiceId === undefined || d.invoiceId === null) d.invoiceId = d.saleId;
+          delete d.saleId;
+        } else if (d.invoiceId === undefined) {
+          d.invoiceId = null;
+        }
+      }
+    }
+    if (Array.isArray(returns)) {
+      for (let i = 0; i < returns.length; i++) {
+        let r = returns[i];
+        if (!r) continue;
+        if (r.saleId !== undefined) {
+          if (r.invoiceId === undefined || r.invoiceId === null) r.invoiceId = r.saleId;
+          delete r.saleId;
+        } else if (r.invoiceId === undefined) {
+          r.invoiceId = null;
+        }
+        if (!r.itemName) r.itemName = r.productName || "";
+      }
+    }
+  }
+
+  // لا نحذف products/nextSaleId إلا بعد نجاح حفظ نسخة v4 كاملة
+  let saved = saveAll();
+  if (!saved) return false;
+  try {
+    if (localStorage.getItem("products") !== null) localStorage.removeItem("products");
+    if (localStorage.getItem("nextSaleId") !== null) localStorage.removeItem("nextSaleId");
+  } catch (e) {
+    console.error("Failed to remove legacy sales keys", e);
+  }
   return true;
 }
 
 function loadAll() {
-  products = readSavedValue("products", [], "array");
+  invoices = readSavedValue("invoices", [], "array");
   totalProducts = readSavedValue("totalProducts", totalProducts, "array");
   if (!Array.isArray(totalProducts)) totalProducts = [];
   nextProductId = readSavedValue("nextProductId", 0, "number");
-  nextSaleId = readSavedValue("nextSaleId", 0, "number");
+  nextInvoiceId = readSavedValue("nextInvoiceId", 0, "number");
 
   expenses = readSavedValue("expenses", [], "array");
   nextExpenseId = readSavedValue("nextExpenseId", 0, "number");
@@ -227,6 +331,13 @@ function loadAll() {
   nextAuditId = readSavedValue("nextAuditId", 0, "number");
 
   migrateIfNeeded();
+
+  let maxInvId = 0;
+  for (let i = 0; i < invoices.length; i++) {
+    let id = Number(invoices[i] && invoices[i].id);
+    if (Number.isFinite(id) && id > maxInvId) maxInvId = Math.floor(id);
+  }
+  if (nextInvoiceId < maxInvId) nextInvoiceId = maxInvId;
 
   if (typeof updateSidebarBadges === "function") updateSidebarBadges();
 }

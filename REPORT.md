@@ -1,5 +1,56 @@
 # تقرير إصلاح «نظام الإدارة» — بعد معالجة 25 خطأ من `BUG_REPORT.md`
 
+> **تحديث نهائي (بعد تنفيذ المميزات الثلاث):** أُنجزت المراحل الثلاث بالترتيب (تقسيم CSS → صفحة About → فواتير متعددة الأصناف) مع اختبار كل مرحلة قبل الانتقال للتالية. النتيجة النهائية: **32 / 32 اختبارًا ناجحًا** وتحقق متصفح فعلي من الصفحات الرئيسية. الأقسام 1–8 أدناه توثّق جولة إصلاح الأخطاء السابقة (schema v3 و28 اختبارًا) وتبقى مرجعًا تاريخيًا، والتفاصيل المحدّثة في القسم 0.
+
+## 0. تحديث تنفيذ المميزات الثلاث
+
+### 0.1 المرحلة 1 — تقسيم `style.css`
+
+- نُسخ الأصل إلى `style.css.backup` (1875 سطرًا) قبل التعديل.
+- قُسّم CSS إلى 6 ملفات مع الحفاظ على ترتيب القواعد الأصلي:
+  - `css/base.css` (166)، `css/layout.css` (100)، `css/forms.css` (124)، `css/dashboard.css` (159)، `css/components.css`، `css/print.css` (248).
+- `style.css` أصبح 11 سطرًا: `@import` فقط بالترتيب `base → layout → forms → dashboard → components → print`.
+- تم إصلاح مسارات الخطوط في `base.css` إلى `../Fonts/...` والتحقق برمجيًا من عدم فقد/تكرار أي سطر من الأصل.
+- تحقق المتصفح: جميع ملفات CSS والخطوط تُحمّل 200، وcomputed styles متطابقة مع النسخة الأصلية على 7 صفحات.
+
+### 0.2 المرحلة 2 — صفحة `about.html`
+
+- إنشاء `about.html` (142 سطرًا، HTML+CSS فقط) ببطاقات: المطور / معلومات البرنامج / التواصل، مع صورة placeholder SVG وأيقونات SVG inline وتعليقات `<!-- ✏️ EDIT: ... -->`.
+- إضافة مفاتيح `title_about` و`nav_about` وجميع مفاتيح `about_*` بالعربية والإنجليزية في `Scripts/i18n.js`.
+- إضافة رابط `about.html` إلى الـ sidebar في 13 صفحة HTML (11 صفحة رئيسية + `about.html` + `tests/test.html`) مع `data-i18n="nav_about"`.
+- إضافة تنسيقات `.about-*` في نهاية `css/components.css`.
+- تحديث `Scripts/sw.js` إلى `CACHE_NAME = "store-manager-v5"` وإضافة `about.html` وملفات `css/*` إلى قائمة الأصول.
+- تحقق المتصفح: الصفحة تعمل بـ ar/RTL وen/LTR دون مفاتيح ناقصة، والوضع الليلي يعمل، والرابط نشط في صفحة About.
+
+### 0.3 المرحلة 3 — فواتير متعددة الأصناف (`invoices[]`)
+
+- **المخطط v4:** استبدال `products[]`/`nextSaleId` بـ `invoices[]`/`nextInvoiceId`، وكل فاتورة تحتوي `items[]` (كل صنف: `name, num, cost, price, subtotal, type`) مع خصم على مستوى الفاتورة (`discountType, discountValue, discountAmount, subtotal, total, payment, customer, customerId, type, date`).
+- **الترحيل v3 → v4:** تحويل كل بيع قديم إلى فاتورة بصنف واحد مع الحفاظ على `id` والبيانات، وتحويل `saleId` → `invoiceId` في `debts` و`returns`، وإضافة `itemName` للمرتجعات، وترقية `nextInvoiceId`. لا تُحذف مفاتيح `products`/`nextSaleId` إلا بعد نجاح حفظ نسخة v4 كاملة (مع rollback عند الفشل).
+- **شاشة البيع (`index.html` + `indexScript.js`):** سلة أصناف متعددة (`saleCart`) مع إضافة/إزالة أصناف، حساب الإجمالي، تحقق من المخزون المتاح، دفع نقدي/آجل مع العميل، خصم على الفاتورة، بطاقات فواتير تعرض الأصناف، ونافذة مرتجع لكل صنف (`openReturnInvoiceDialog`).
+- **الدوال المشتركة (`GlobalScript.js`):**
+  - `getItemSubtotal`, `getItemPrice`, `getInvoiceSubtotal`, `getInvoiceDiscount`, `getItemNetTotal`, `getInvoiceItemsQty`.
+  - `findInvoiceById`, `getDebtForInvoice`, `returnItemById`, `deleteInvoiceById`, `addDebtRefundForInvoice`.
+  - تحديث `getGrossProfit`, `buildReceiptHtml`, `printReceiptById`, `getDaySummary`, `renameProductReferences`, `hasProductSales`, البحث العام.
+  - إرجاع صنف جزئيًا يوزّع الخصم نسبيًا ويحدّث الدين/المخزون، والمرتجع الكامل يحذف الفاتورة والدين غير المدفوع (أو يسجّل استردادًا سالبًا للدين المدفوع).
+- **سجل المبيعات (`salesLogScript.js`):** عمود الأصناف مع تفاصيل كل صنف، الفلاتر والبحث باسم الصنف أو العميل، تصدير CSV وطباعة تقرير A4 بسطر لكل صنف مع توزيع الخصم، حذف الفاتورة كمرتجع كامل.
+- **بقية الصفحات:** تحديث `dashboardScript.js` (KPIs والرسوم والجدوى والتقرير لكل صنف)، `debtsScript.js` (`invoiceId` للديون اليدوية)، `customersScript.js` (إحصاءات وتحديث/حذف مراجع العملاء على الفواتير)، `SettingsScript.js` (قبول استيراد v4 مع دعم v3 القديم)، والتحقق من توافق `closingScript.js` (عبر `getDaySummary`) و`ProductsAdjustScript.js` (عبر `hasProductSales`) دون تعديل مباشر.
+- **مفاتيح i18n جديدة:** سلة الأصناف، رسائل الإضافة/الإزالة/الفراغ، عنوان نافذة المرتجع وسطور الأصناف، عمود أصناف سجل المبيعات (ar+en).
+
+### 0.4 الاختبارات والنتائج النهائية
+
+- `node --check` ناجح على جميع سكربتات `Scripts/` و`tests/testsScript.js`.
+- `tests/testsScript.js`: **32 / 32 ناجح، 0 فاشل** في المتصفح (بعد مواءمة الاختبارات القائمة مع v4 وإضافة 4 اختبارات جديدة):
+  1. `multi-item invoice totals + per-item return` (فاتورة صنفين، خصم 10%، إرجاع جزئي متسلسل).
+  2. `deleteInvoiceById (multi-item full return)`.
+  3. `migration v3 -> v4 (products -> invoices, refs -> invoiceId)`.
+  4. `migration v3 -> v4 keeps legacy keys when save fails`.
+- **تحقق متصفح فعلي (بيانات اختبار ثم استعادة snapshot لـ localStorage):**
+  - `index.html`: بيع صنفين (بطاطس ×2 + طماطم ×3) بإجمالي فرعي 120 وخصم 10% = 12 وإجمالي 108 آجل للعميل أحمد؛ إنشاء دين 108 وتحديث المخزون 8/22.
+  - نافذة المرتجع: إرجاع بطاطس ×1 → إجمالي الفاتورة 94.5 وخصم 10.5 ودين 94.5 واسترداد 13.5 ومخزون 9/22.
+  - `salesLog.html`: عرض الفاتورة بالأصناف، ثم حذف الفاتورة كمرتجع كامل → حذف الفاتورة والدين واستعادة المخزون 10/25 وتسجيل 3 سطور مرتجع.
+  - `dashboard.html`, `closing.html`, `debts.html`, `customers.html`, `productsAdjustMenu.html`, `settings.html`: كلها تعمل دون أخطاء console (باستثناء 404 المعروف مسبقًا لتسجيل `sw.js` من الجذر).
+- الملفات المعدّلة/المضافة في جولة المميزات: `style.css`, `style.css.backup`, `css/*.css`, `about.html`, `Scripts/i18n.js`, `Scripts/sw.js`, `Scripts/GlobalScript.js`, `Scripts/SaveScript.js`, `Scripts/indexScript.js`, `Scripts/salesLogScript.js`, `Scripts/dashboardScript.js`, `Scripts/customersScript.js`, `Scripts/debtsScript.js`, `Scripts/SettingsScript.js`, `index.html`, `salesLog.html`, صفحات HTML لإضافة رابط About, `tests/testsScript.js`, `REPORT.md`.
+
 ## 1. الملخص التنفيذي
 
 - **تمت معالجة جميع الأخطاء الـ 25** الواردة في `BUG_REPORT.md` دون حذف أي ميزة قائمة، ودون تغيير أسماء الملفات أو مفاتيح `localStorage` أو معرّفات العناصر أو أسماء الدوال، وبقاء الأسلوب: Vanilla JS + `function` + `for` + `document.getElementById` بلا مكتبات أو ES Modules جديدة.

@@ -147,7 +147,7 @@ function addManualDebt() {
   let existingCustomer = findCustomerByName(customerName);
   debts.push({
     id: ++nextDebtId,
-    saleId: null,
+    invoiceId: null,
     customerId: existingCustomer ? existingCustomer.id : null,
     customer: customerName,
     amount: amount,

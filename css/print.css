@@ -1,0 +1,248 @@
+/* ============================================================
+   Thermal Receipt (80mm) — فاتورة حرارية
+   ============================================================ */
+.thermal-doc {
+  width: 100%;
+  max-width: 76mm;
+  margin: 0 auto;
+  font-family: 'IBM Plex Sans Arabic', 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #000;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.th-shop {
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.th-doc-type {
+  text-align: center;
+  font-size: 11px;
+  color: #333;
+}
+
+.th-invoice {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.th-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  margin: 4px 0;
+  padding: 2px 0;
+  background: #f0f0f0;
+}
+
+.th-sep {
+  border-top: 1px dashed #000;
+  margin: 6px 0;
+}
+
+.th-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  margin-bottom: 2px;
+  gap: 8px;
+}
+
+.th-row span:last-child {
+  font-weight: 600;
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+  white-space: nowrap;
+}
+
+.th-item-name {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.th-item-calc {
+  text-align: center;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+  color: #333;
+}
+
+.th-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 4px 0;
+  gap: 8px;
+}
+
+.th-total-row span:last-child {
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+}
+
+.th-total-row.th-ok span:last-child { color: #166534; }
+.th-total-row.th-warn span:last-child { color: #854d0e; }
+.th-total-row.th-bad span:last-child { color: #991b1b; }
+
+.th-thanks {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.th-thanks-sub {
+  text-align: center;
+  font-size: 9px;
+  color: #666;
+}
+
+/* ============================================================
+   A4 Report — تقارير عادية
+   ============================================================ */
+.report-doc {
+  font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #000;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.rep-header {
+  text-align: center;
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #000;
+}
+
+.rep-header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.rep-date {
+  font-size: 12px;
+  color: #555;
+}
+
+.rep-footer {
+  text-align: center;
+  font-size: 11px;
+  color: #777;
+  margin-top: 24px;
+  padding-top: 8px;
+  border-top: 1px solid #ccc;
+}
+
+.report-doc h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 18px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #000;
+}
+
+.rep-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.rep-table th,
+.rep-table td {
+  padding: 6px 10px;
+  border: 1px solid #ccc;
+  text-align: right;
+}
+
+.rep-table th {
+  background: #f3f4f6;
+  font-weight: 700;
+}
+
+.rep-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid #ccc;
+  border-right: 1px solid #ccc;
+  margin-bottom: 16px;
+}
+
+.rep-kpi {
+  padding: 10px 14px;
+  border-left: 1px solid #ccc;
+  border-bottom: 1px solid #ccc;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.rep-kpi span {
+  font-size: 12px;
+  color: #555;
+}
+
+.rep-kpi strong {
+  font-size: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+}
+
+/* ============================================================
+   Print Media
+   ============================================================ */
+/* Default page size for thermal receipts; setPrintPageSize() overrides with A4 for reports. */
+@page {
+  size: 80mm 297mm;
+  margin: 2mm;
+}
+
+@media print {
+  @page {
+    size: 80mm 297mm;
+    margin: 2mm;
+  }
+
+  html, body {
+    display: block !important;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: #fff !important;
+    color: #000 !important;
+    min-height: auto;
+  }
+
+  body > *:not(#print-area) {
+    display: none !important;
+  }
+
+  #print-area {
+    display: block !important;
+    position: static;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  #print-area .thermal-doc {
+    width: 76mm;
+    max-width: 76mm;
+    margin: 0 auto;
+  }
+}
+

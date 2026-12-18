@@ -34,15 +34,15 @@ function fillSalesCustomerFilter() {
     seenNames[String(c.name || "").trim().toLowerCase()] = true;
   }
 
-  for (let i = 0; i < products.length; i++) {
-    let s = products[i];
-    if (!s.customer) continue;
-    let key = String(s.customer).trim().toLowerCase();
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !inv.customer) continue;
+    let key = String(inv.customer).trim().toLowerCase();
     if (seenNames[key]) continue;
     seenNames[key] = true;
     let opt = document.createElement("option");
-    opt.value = "name:" + s.customer;
-    opt.textContent = s.customer;
+    opt.value = "name:" + inv.customer;
+    opt.textContent = inv.customer;
     select.appendChild(opt);
   }
 
@@ -50,18 +50,18 @@ function fillSalesCustomerFilter() {
   if (select.value !== current) select.value = "";
 }
 
-function getSalePaymentText(sale) {
-  if (sale.payment === "credit") {
-    return t("payment_label_credit") + (sale.customer ? " - " + sale.customer : "");
+function getInvoicePaymentText(invoice) {
+  if (invoice.payment === "credit") {
+    return t("payment_label_credit") + (invoice.customer ? " - " + invoice.customer : "");
   }
   return t("payment_label_cash");
 }
 
-function getSaleTypeText(sale) {
-  return sale.type === "wholesale" ? t("sale_type_label_wholesale") : t("sale_type_label_retail");
+function getInvoiceTypeText(invoice) {
+  return invoice.type === "wholesale" ? t("sale_type_label_wholesale") : t("sale_type_label_retail");
 }
 
-function getFilteredSales() {
+function getFilteredInvoices() {
   let from = document.getElementById("filterFrom").value;
   let to = document.getElementById("filterTo").value;
   let type = document.getElementById("filterType").value;
@@ -78,33 +78,42 @@ function getFilteredSales() {
   }
 
   let result = [];
-  for (let i = products.length - 1; i >= 0; i--) {
-    let sale = products[i];
-    let dateStr = getLocalDateStr(sale.date);
+  for (let i = invoices.length - 1; i >= 0; i--) {
+    let inv = invoices[i];
+    if (!inv) continue;
+    let dateStr = getLocalDateStr(inv.date);
     if (from && dateStr < from) continue;
     if (to && dateStr > to) continue;
-    if (type && sale.type !== type) continue;
-    if (payment && sale.payment !== payment) continue;
+    if (type && inv.type !== type) continue;
+    if (payment && inv.payment !== payment) continue;
 
     if (selectedCustomer) {
       let match = false;
-      if (sale.customerId !== null && sale.customerId !== undefined) {
-        match = Number(sale.customerId) === Number(selectedCustomer.id);
+      if (inv.customerId !== null && inv.customerId !== undefined) {
+        match = Number(inv.customerId) === Number(selectedCustomer.id);
       } else {
-        match = String(sale.customer || "").trim().toLowerCase() === String(selectedCustomer.name || "").trim().toLowerCase();
+        match = String(inv.customer || "").trim().toLowerCase() === String(selectedCustomer.name || "").trim().toLowerCase();
       }
       if (!match) continue;
     } else if (selectedLegacyName) {
-      if (sale.customer !== selectedLegacyName) continue;
+      if (inv.customer !== selectedLegacyName) continue;
     }
 
     if (search) {
-      let productName = String(sale.name || "").toLowerCase();
-      let customerName = String(sale.customer || "").toLowerCase();
-      if (productName.indexOf(search) === -1 && customerName.indexOf(search) === -1) continue;
+      let customerName = String(inv.customer || "").toLowerCase();
+      let matched = customerName.indexOf(search) !== -1;
+      if (!matched && Array.isArray(inv.items)) {
+        for (let j = 0; j < inv.items.length; j++) {
+          if (String(inv.items[j].name || "").toLowerCase().indexOf(search) !== -1) {
+            matched = true;
+            break;
+          }
+        }
+      }
+      if (!matched) continue;
     }
 
-    result.push(sale);
+    result.push(inv);
   }
   return result;
 }
@@ -115,16 +124,31 @@ function getSalesTotals(list) {
   let discounts = 0;
   for (let i = 0; i < list.length; i++) {
     total += Number(list[i].total) || 0;
-    discounts += getSaleDiscount(list[i]);
+    discounts += getInvoiceDiscount(list[i]);
   }
   return { count: count, total: total, discounts: discounts };
+}
+
+function buildInvoiceItemsCell(invoice) {
+  let currency = t("currency_" + getCurrencyCode());
+  let html = "";
+  if (!Array.isArray(invoice.items)) return "-";
+  for (let i = 0; i < invoice.items.length; i++) {
+    let item = invoice.items[i];
+    html +=
+      '<div class="invoice-item-line" style="justify-content:flex-start; gap:6px;">' +
+        '<span style="color:var(--text-main); font-weight:600;">' + escapePrint(item.name) + '</span>' +
+        '<span>(' + escapePrint(item.num) + ' × ' + getItemPrice(item).toFixed(2) + ' = ' + getItemSubtotal(item).toFixed(2) + ' ' + escapePrint(currency) + ')</span>' +
+      '</div>';
+  }
+  return html || "-";
 }
 
 function renderSalesLog() {
   let tbody = document.getElementById("salesBody");
   if (!tbody) return;
 
-  let list = getFilteredSales();
+  let list = getFilteredInvoices();
   let totals = getSalesTotals(list);
   let currency = t("currency_" + getCurrencyCode());
 
@@ -139,52 +163,54 @@ function renderSalesLog() {
 
   let html = "";
   for (let i = 0; i < list.length; i++) {
-    let sale = list[i];
-    let subtotal = getSaleSubtotal(sale);
-    let discount = getSaleDiscount(sale);
-    let price = (sale.price !== undefined && sale.price !== null)
-      ? Number(sale.price)
-      : (Number(sale.num) ? (Number(sale.total) || 0) / Number(sale.num) : 0);
+    let inv = list[i];
+    let subtotal = getInvoiceSubtotal(inv);
+    let discount = getInvoiceDiscount(inv);
+    let qty = getInvoiceItemsQty(inv);
+    let priceText = (inv.items && inv.items.length === 1) ? getItemPrice(inv.items[0]).toFixed(2) : "-";
 
     html +=
       '<tr>' +
-        '<td class="row-num">' + escapePrint(sale.id) + '</td>' +
-        '<td class="cell-text mono" style="font-size:11px; text-align:center;">' + escapePrint(formatDateTimeShort(sale.date)) + '</td>' +
-        '<td class="cell-text">' + escapePrint(sale.name) + '</td>' +
-        '<td class="cell-text mono" style="text-align:center;">' + escapePrint(sale.num) + '</td>' +
-        '<td class="cell-text mono" style="text-align:center;">' + price.toFixed(2) + '</td>' +
+        '<td class="row-num">' + escapePrint(inv.id) + '</td>' +
+        '<td class="cell-text mono" style="font-size:11px; text-align:center;">' + escapePrint(formatDateTimeShort(inv.date)) + '</td>' +
+        '<td class="cell-text">' + buildInvoiceItemsCell(inv) + '</td>' +
+        '<td class="cell-text mono" style="text-align:center;">' + escapePrint(qty) + '</td>' +
+        '<td class="cell-text mono" style="text-align:center;">' + escapePrint(priceText) + '</td>' +
         '<td class="cell-text mono" style="text-align:center;">' + subtotal.toFixed(2) + '</td>' +
         '<td class="cell-text mono" style="text-align:center; color:var(--warning);">' + discount.toFixed(2) + '</td>' +
-        '<td class="cell-text mono" style="text-align:center; font-weight:600; color:var(--success);">' + (Number(sale.total) || 0).toFixed(2) + '</td>' +
-        '<td class="cell-text" style="text-align:center;">' + escapePrint(getSaleTypeText(sale)) + '</td>' +
-        '<td class="cell-text" style="text-align:center;">' + escapePrint(getSalePaymentText(sale)) + '</td>' +
-        '<td class="cell-text">' + escapePrint(sale.customer || "-") + '</td>' +
+        '<td class="cell-text mono" style="text-align:center; font-weight:600; color:var(--success);">' + (Number(inv.total) || 0).toFixed(2) + '</td>' +
+        '<td class="cell-text" style="text-align:center;">' + escapePrint(getInvoiceTypeText(inv)) + '</td>' +
+        '<td class="cell-text" style="text-align:center;">' + escapePrint(getInvoicePaymentText(inv)) + '</td>' +
+        '<td class="cell-text">' + escapePrint(inv.customer || "-") + '</td>' +
         '<td class="cell-actions">' +
-          '<button class="btn-small" onclick="printReceiptById(' + Number(sale.id) + ')">' + escapePrint(t("btn_print")) + '</button>' +
-          '<button class="btn-small" onclick="openReturnSaleDialog(' + Number(sale.id) + ', renderSalesLog)">' + escapePrint(t("btn_return")) + '</button>' +
-          '<button class="btn-small btn-danger-ghost" onclick="deleteSaleFull(' + Number(sale.id) + ')">' + escapePrint(t("btn_delete")) + '</button>' +
+          '<button class="btn-small" onclick="printReceiptById(' + Number(inv.id) + ')">' + escapePrint(t("btn_print")) + '</button>' +
+          '<button class="btn-small" onclick="openReturnInvoiceDialog(' + Number(inv.id) + ', renderSalesLog)">' + escapePrint(t("btn_return")) + '</button>' +
+          '<button class="btn-small btn-danger-ghost" onclick="deleteInvoiceFull(' + Number(inv.id) + ')">' + escapePrint(t("btn_delete")) + '</button>' +
         '</td>' +
       '</tr>';
   }
   tbody.innerHTML = html;
 }
 
-function deleteSaleFull(saleId) {
-  showConfirm(t("saleslog_delete_confirm", { id: saleId }), function() {
-    let sale = findSaleById(saleId);
-    if (!sale) return;
-    let name = sale.name;
-    let num = sale.num;
-    if (deleteSaleById(saleId)) {
+function deleteInvoiceFull(invoiceId) {
+  showConfirm(t("saleslog_delete_confirm", { id: invoiceId }), function() {
+    let inv = findInvoiceById(invoiceId);
+    if (!inv) return;
+    let names = [];
+    if (Array.isArray(inv.items)) {
+      for (let i = 0; i < inv.items.length; i++) names.push(inv.items[i].name);
+    }
+    let totalQty = getInvoiceItemsQty(inv);
+    if (deleteInvoiceById(invoiceId)) {
       if (!saveAll()) {
         loadAll();
         renderSalesLog();
         return;
       }
       addAudit("sale_delete", t("audit_d_sale_delete", {
-        saleId: saleId,
-        product: name,
-        num: num
+        saleId: invoiceId,
+        product: names.join("، "),
+        num: totalQty
       }));
       showToast(t("saleslog_deleted"), "success");
       renderSalesLog();
@@ -193,28 +219,36 @@ function deleteSaleFull(saleId) {
 }
 
 function exportSalesCSV() {
-  let list = getFilteredSales();
+  let list = getFilteredInvoices();
   let currency = t("currency_" + getCurrencyCode());
   let rows = [];
   for (let i = 0; i < list.length; i++) {
-    let sale = list[i];
-    let price = (sale.price !== undefined && sale.price !== null)
-      ? Number(sale.price)
-      : (Number(sale.num) ? (Number(sale.total) || 0) / Number(sale.num) : 0);
-    rows.push({
-      id: sale.id,
-      date: formatDateTimeShort(sale.date),
-      product: sale.name,
-      qty: sale.num,
-      price: price,
-      subtotal: getSaleSubtotal(sale),
-      discount: getSaleDiscount(sale),
-      total: Number(sale.total) || 0,
-      type: getSaleTypeText(sale),
-      payment: getSalePaymentText(sale),
-      customer: sale.customer || "",
-      currency: currency
-    });
+    let inv = list[i];
+    if (!Array.isArray(inv.items)) continue;
+    let invSubtotal = getInvoiceSubtotal(inv);
+    let invDiscount = getInvoiceDiscount(inv);
+    for (let j = 0; j < inv.items.length; j++) {
+      let item = inv.items[j];
+      let itemSubtotal = getItemSubtotal(item);
+      let itemDiscount = invSubtotal > 0
+        ? Math.round(invDiscount * itemSubtotal / invSubtotal * 100) / 100
+        : 0;
+      let itemTotal = Math.round((itemSubtotal - itemDiscount) * 100) / 100;
+      rows.push({
+        id: inv.id,
+        date: formatDateTimeShort(inv.date),
+        product: item.name,
+        qty: item.num,
+        price: getItemPrice(item),
+        subtotal: itemSubtotal,
+        discount: itemDiscount,
+        total: itemTotal,
+        type: getInvoiceTypeText(inv),
+        payment: getInvoicePaymentText(inv),
+        customer: inv.customer || "",
+        currency: currency
+      });
+    }
   }
   let headers = {
     id: t("saleslog_th_id"),
@@ -234,7 +268,7 @@ function exportSalesCSV() {
 }
 
 function printSalesReport() {
-  let list = getFilteredSales();
+  let list = getFilteredInvoices();
   let totals = getSalesTotals(list);
   let currency = t("currency_" + getCurrencyCode());
   let from = document.getElementById("filterFrom").value || t("saleslog_date_all");
@@ -242,23 +276,31 @@ function printSalesReport() {
 
   let rowsHtml = "";
   for (let i = 0; i < list.length; i++) {
-    let sale = list[i];
-    let price = (sale.price !== undefined && sale.price !== null)
-      ? Number(sale.price)
-      : (Number(sale.num) ? (Number(sale.total) || 0) / Number(sale.num) : 0);
-    rowsHtml +=
-      '<tr>' +
-        '<td>' + escapePrint(sale.id) + '</td>' +
-        '<td>' + escapePrint(formatDateTimeShort(sale.date)) + '</td>' +
-        '<td>' + escapePrint(sale.name) + '</td>' +
-        '<td>' + escapePrint(sale.num) + '</td>' +
-        '<td>' + price.toFixed(2) + '</td>' +
-        '<td>' + getSaleSubtotal(sale).toFixed(2) + '</td>' +
-        '<td>' + getSaleDiscount(sale).toFixed(2) + '</td>' +
-        '<td>' + (Number(sale.total) || 0).toFixed(2) + '</td>' +
-        '<td>' + escapePrint(getSaleTypeText(sale)) + '</td>' +
-        '<td>' + escapePrint(getSalePaymentText(sale)) + '</td>' +
-      '</tr>';
+    let inv = list[i];
+    if (!Array.isArray(inv.items)) continue;
+    let invSubtotal = getInvoiceSubtotal(inv);
+    let invDiscount = getInvoiceDiscount(inv);
+    for (let j = 0; j < inv.items.length; j++) {
+      let item = inv.items[j];
+      let itemSubtotal = getItemSubtotal(item);
+      let itemDiscount = invSubtotal > 0
+        ? Math.round(invDiscount * itemSubtotal / invSubtotal * 100) / 100
+        : 0;
+      let itemTotal = Math.round((itemSubtotal - itemDiscount) * 100) / 100;
+      rowsHtml +=
+        '<tr>' +
+          '<td>' + escapePrint(inv.id) + '</td>' +
+          '<td>' + escapePrint(formatDateTimeShort(inv.date)) + '</td>' +
+          '<td>' + escapePrint(item.name) + '</td>' +
+          '<td>' + escapePrint(item.num) + '</td>' +
+          '<td>' + getItemPrice(item).toFixed(2) + '</td>' +
+          '<td>' + itemSubtotal.toFixed(2) + '</td>' +
+          '<td>' + itemDiscount.toFixed(2) + '</td>' +
+          '<td>' + itemTotal.toFixed(2) + '</td>' +
+          '<td>' + escapePrint(getInvoiceTypeText(inv)) + '</td>' +
+          '<td>' + escapePrint(getInvoicePaymentText(inv)) + '</td>' +
+        '</tr>';
+    }
   }
   if (!rowsHtml) {
     rowsHtml = '<tr><td colspan="10" style="text-align:center;">' + escapePrint(t("saleslog_empty")) + '</td></tr>';

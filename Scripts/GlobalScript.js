@@ -2,8 +2,8 @@
 // GlobalScript.js - النواة + PWA + Search + Shortcuts
 // ============================================
 
-let products = [];
-let nextSaleId = 0;
+let invoices = [];
+let nextInvoiceId = 0;
 let expenses = [];
 let nextExpenseId = 0;
 let debts = [];
@@ -313,42 +313,81 @@ function calculateDiscount(subtotal, discountType, discountValue) {
   return { discountAmount: discountAmount, total: total };
 }
 
-function getSaleSubtotal(sale) {
-  if (!sale) return 0;
-  if (sale.subtotal !== undefined && sale.subtotal !== null && isFinite(Number(sale.subtotal))) {
-    return Number(sale.subtotal);
+function getItemSubtotal(item) {
+  if (!item) return 0;
+  if (item.subtotal !== undefined && item.subtotal !== null && isFinite(Number(item.subtotal))) {
+    return Number(item.subtotal);
   }
-  return Number(sale.total) || 0;
+  let num = Number(item.num) || 0;
+  let price = Number(item.price) || 0;
+  return Math.round(num * price * 100) / 100;
 }
 
-function getSaleDiscount(sale) {
-  if (!sale) return 0;
-  if (sale.discountAmount !== undefined && sale.discountAmount !== null && isFinite(Number(sale.discountAmount))) {
-    return Number(sale.discountAmount);
+function getItemPrice(item) {
+  if (!item) return 0;
+  if (item.price !== undefined && item.price !== null && isFinite(Number(item.price))) {
+    return Number(item.price);
   }
-  return 0;
+  let num = Number(item.num) || 0;
+  return num > 0 ? getItemSubtotal(item) / num : 0;
+}
+
+function getInvoiceSubtotal(invoice) {
+  if (!invoice) return 0;
+  if (invoice.subtotal !== undefined && invoice.subtotal !== null && isFinite(Number(invoice.subtotal))) {
+    return Number(invoice.subtotal);
+  }
+  if (Array.isArray(invoice.items)) {
+    let sum = 0;
+    for (let i = 0; i < invoice.items.length; i++) sum += getItemSubtotal(invoice.items[i]);
+    return Math.round(sum * 100) / 100;
+  }
+  return Number(invoice.total) || 0;
+}
+
+function getInvoiceDiscount(invoice) {
+  if (!invoice) return 0;
+  if (invoice.discountAmount !== undefined && invoice.discountAmount !== null && isFinite(Number(invoice.discountAmount))) {
+    return Number(invoice.discountAmount);
+  }
+  let diff = getInvoiceSubtotal(invoice) - (Number(invoice.total) || 0);
+  return diff > 0 ? Math.round(diff * 100) / 100 : 0;
+}
+
+function getItemNetTotal(invoice, item) {
+  let itemSub = getItemSubtotal(item);
+  let invSub = getInvoiceSubtotal(invoice);
+  if (invSub > 0) {
+    return Math.round((Number(invoice.total) || 0) * itemSub / invSub * 100) / 100;
+  }
+  return itemSub;
+}
+
+function getInvoiceItemsQty(invoice) {
+  let qty = 0;
+  if (!invoice || !Array.isArray(invoice.items)) return 0;
+  for (let i = 0; i < invoice.items.length; i++) qty += Number(invoice.items[i].num) || 0;
+  return qty;
 }
 
 function getGrossProfit() {
   let gross = 0;
-  for (let i = 0; i < products.length; i++) {
-    let sale = products[i];
-    let num = Number(sale.num) || 0;
-    let itemCost = (sale.cost !== undefined && sale.cost !== null && isFinite(Number(sale.cost)))
-      ? Number(sale.cost)
-      : (searchForCost(totalProducts, sale.name) || 0);
-    let hasDiscountMeta = (sale.subtotal !== undefined && sale.subtotal !== null) ||
-      (sale.discountType !== undefined && sale.discountType !== null) ||
-      (sale.discountAmount !== undefined && sale.discountAmount !== null);
-    let revenue;
-    if (hasDiscountMeta && sale.total !== undefined && sale.total !== null && isFinite(Number(sale.total))) {
-      revenue = Number(sale.total);
-    } else if (sale.price !== undefined && sale.price !== null && isFinite(Number(sale.price))) {
-      revenue = Number(sale.price) * num;
-    } else {
-      revenue = Number(sale.total) || 0;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv) continue;
+    let revenue = Number(inv.total) || 0;
+    let cost = 0;
+    if (Array.isArray(inv.items)) {
+      for (let j = 0; j < inv.items.length; j++) {
+        let item = inv.items[j];
+        let num = Number(item.num) || 0;
+        let itemCost = (item.cost !== undefined && item.cost !== null && isFinite(Number(item.cost)))
+          ? Number(item.cost)
+          : (searchForCost(totalProducts, item.name) || 0);
+        cost += itemCost * num;
+      }
     }
-    let profit = revenue - itemCost * num;
+    let profit = revenue - cost;
     if (isFinite(profit)) gross += profit;
   }
   return gross;
@@ -418,23 +457,33 @@ function isDuplicateCustomerName(name, excludeId) {
 
 function renameProductReferences(oldName, newName) {
   if (!oldName || !newName || oldName === newName) return;
-  for (let i = 0; i < products.length; i++) {
-    if (products[i] && products[i].name === oldName) products[i].name = newName;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) {
+      if (inv.items[j] && inv.items[j].name === oldName) inv.items[j].name = newName;
+    }
   }
   for (let i = 0; i < purchases.length; i++) {
     if (purchases[i] && purchases[i].productName === oldName) purchases[i].productName = newName;
   }
   for (let i = 0; i < returns.length; i++) {
-    if (returns[i] && returns[i].productName === oldName) returns[i].productName = newName;
+    if (!returns[i]) continue;
+    if (returns[i].itemName === oldName) returns[i].itemName = newName;
+    if (returns[i].productName === oldName) returns[i].productName = newName;
   }
 }
 
 function hasProductSales(productName) {
-  for (let i = 0; i < products.length; i++) {
-    if (products[i] && products[i].name === productName) return true;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) {
+      if (inv.items[j] && inv.items[j].name === productName) return true;
+    }
   }
   for (let i = 0; i < returns.length; i++) {
-    if (returns[i] && returns[i].productName === productName) return true;
+    if (returns[i] && (returns[i].itemName === productName || returns[i].productName === productName)) return true;
   }
   return false;
 }
@@ -506,15 +555,15 @@ function addPurchase(productName, qty, unitCost, supplier, note) {
 // ===== Return Sale =====
 let lastReturnError = "";
 
-function addDebtRefundForSale(sale, debt, amount) {
+function addDebtRefundForInvoice(invoice, debt, amount) {
   let refund = Math.abs(Number(amount) || 0);
   if (refund <= 0) return;
   let nowIso = new Date().toISOString();
   debts.push({
     id: ++nextDebtId,
-    saleId: sale.id,
-    customerId: (debt.customerId !== null && debt.customerId !== undefined) ? debt.customerId : (sale.customerId !== undefined ? sale.customerId : null),
-    customer: debt.customer || sale.customer || "",
+    invoiceId: invoice.id,
+    customerId: (debt.customerId !== null && debt.customerId !== undefined) ? debt.customerId : (invoice.customerId !== undefined ? invoice.customerId : null),
+    customer: debt.customer || invoice.customer || "",
     amount: -refund,
     date: nowIso,
     paid: true,
@@ -523,24 +572,38 @@ function addDebtRefundForSale(sale, debt, amount) {
   });
 }
 
-function returnSaleById(saleId, qty) {
-  lastReturnError = "";
-  let saleIdx = -1;
-  for (let i = 0; i < products.length; i++) {
-    if (products[i].id === saleId) { saleIdx = i; break; }
+function findInvoiceById(invoiceId) {
+  for (let i = 0; i < invoices.length; i++) {
+    if (invoices[i].id === invoiceId) return invoices[i];
   }
-  if (saleIdx === -1) { lastReturnError = "sale_not_found"; return false; }
+  return null;
+}
 
-  let sale = products[saleIdx];
-  let oldNum = Number(sale.num) || 0;
-  qty = Number(qty) || 0;
-  if (qty <= 0 || qty > oldNum || oldNum <= 0) { lastReturnError = "invalid_qty"; return false; }
+function getDebtForInvoice(invoiceId) {
+  for (let i = 0; i < debts.length; i++) {
+    if (debts[i] && debts[i].invoiceId === invoiceId && !debts[i].refund) return debts[i];
+  }
+  return null;
+}
 
-  let oldTotal = Number(sale.total) || 0;
-  let unitRefund = oldTotal / oldNum;
-  let refundAmount = Math.round(unitRefund * qty * 100) / 100;
+function returnItemById(invoiceId, itemIndex, qty) {
+  lastReturnError = "";
+  let inv = findInvoiceById(invoiceId);
+  if (!inv || !Array.isArray(inv.items)) { lastReturnError = "invoice_not_found"; return false; }
+  let idx = Number(itemIndex);
+  if (!isFinite(idx) || Math.floor(idx) !== idx || idx < 0 || idx >= inv.items.length) {
+    lastReturnError = "item_not_found";
+    return false;
+  }
+  let item = inv.items[idx];
+  let oldNum = Number(item.num) || 0;
+  qty = Number(qty);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > oldNum || oldNum <= 0) {
+    lastReturnError = "invalid_qty";
+    return false;
+  }
 
-  if (!increaseCount(totalProducts, sale.name, qty)) {
+  if (!increaseCount(totalProducts, item.name, qty)) {
     lastReturnError = "product_not_found";
     if (typeof showToast === "function" && typeof t === "function") {
       showToast(t("return_product_not_found"), "error");
@@ -548,101 +611,117 @@ function returnSaleById(saleId, qty) {
     return false;
   }
 
+  let oldSubtotal = getInvoiceSubtotal(inv);
+  let oldTotal = Number(inv.total) || 0;
+  let oldItemSubtotal = getItemSubtotal(item);
+  let legacyNoPricing = oldSubtotal === 0 && oldItemSubtotal === 0 && oldTotal > 0 && oldNum > 0;
+  let legacyUnitValue = legacyNoPricing ? oldTotal / oldNum : 0;
+  let refundAmount;
+  if (oldNum > 0 && oldSubtotal > 0) {
+    refundAmount = Math.round((oldTotal * oldItemSubtotal / oldSubtotal) * qty / oldNum * 100) / 100;
+  } else if (oldNum > 0) {
+    refundAmount = Math.round(oldTotal * qty / oldNum * 100) / 100;
+  } else {
+    refundAmount = 0;
+  }
+
+  let unitPrice = getItemPrice(item);
+  if (legacyNoPricing) unitPrice = legacyUnitValue;
+  let newItemNum = oldNum - qty;
+  if (newItemNum <= 0) {
+    inv.items.splice(idx, 1);
+  } else {
+    item.num = newItemNum;
+    item.subtotal = Math.round(unitPrice * newItemNum * 100) / 100;
+    if (item.price === undefined || item.price === null) item.price = unitPrice;
+  }
+
+  // إعادة حساب إجمالي الفاتورة مع الحفاظ على نفس نسبة الخصم
+  let newSubtotal = 0;
+  for (let i = 0; i < inv.items.length; i++) newSubtotal += getItemSubtotal(inv.items[i]);
+  newSubtotal = Math.round(newSubtotal * 100) / 100;
+  let ratio = oldSubtotal > 0 ? oldTotal / oldSubtotal : 1;
+  let newTotal = Math.round(newSubtotal * ratio * 100) / 100;
+  let newDiscount = Math.round((newSubtotal - newTotal) * 100) / 100;
+  if (newDiscount < 0) newDiscount = 0;
+  inv.subtotal = newSubtotal;
+  inv.total = newTotal;
+  inv.discountAmount = newDiscount;
+  if (inv.discountType === "fixed") inv.discountValue = newDiscount;
+
   returns.push({
     id: ++nextReturnId,
-    saleId: sale.id,
-    productName: sale.name,
+    invoiceId: inv.id,
+    itemName: item.name,
+    productName: item.name,
     qty: qty,
     amount: refundAmount,
-    wasCredit: sale.payment === "credit",
-    originalSaleDate: sale.date || null,
+    wasCredit: inv.payment === "credit",
+    originalSaleDate: inv.date || null,
     date: new Date().toISOString()
   });
 
-  if (qty === oldNum) {
-    if (sale.payment === "credit") {
-      let debtCount = debts.length;
-      for (let i = debtCount - 1; i >= 0; i--) {
-        if (debts[i].saleId === sale.id && !debts[i].refund) {
-          if (debts[i].paid) {
-            addDebtRefundForSale(sale, debts[i], refundAmount);
-          } else {
-            debts.splice(i, 1);
-          }
-        }
-      }
-    }
-    products.splice(saleIdx, 1);
-  } else {
-    let newNum = oldNum - qty;
-    let newTotal = Math.round(unitRefund * newNum * 100) / 100;
-    sale.num = newNum;
-    sale.total = newTotal;
-
-    let price = (sale.price !== undefined && sale.price !== null) ? Number(sale.price) : unitRefund;
-    let newSubtotal = Math.round(price * newNum * 100) / 100;
-    if (sale.subtotal !== undefined || sale.discountType || sale.discountAmount !== undefined) {
-      sale.subtotal = newSubtotal;
-      sale.discountAmount = Math.round((newSubtotal - newTotal) * 100) / 100;
-      if (sale.discountAmount < 0) sale.discountAmount = 0;
-    }
-
-    if (sale.payment === "credit") {
-      let debtCount = debts.length;
-      for (let i = 0; i < debtCount; i++) {
-        if (debts[i].saleId === sale.id && !debts[i].refund) {
-          if (debts[i].paid) {
-            addDebtRefundForSale(sale, debts[i], refundAmount);
-          } else {
-            debts[i].amount = newTotal;
-          }
-        }
+  let fullyReturned = inv.items.length === 0;
+  if (inv.payment === "credit") {
+    for (let i = debts.length - 1; i >= 0; i--) {
+      let d = debts[i];
+      if (!d || d.refund || d.invoiceId !== inv.id) continue;
+      if (fullyReturned) {
+        if (d.paid) addDebtRefundForInvoice(inv, d, refundAmount);
+        else debts.splice(i, 1);
+      } else if (d.paid) {
+        addDebtRefundForInvoice(inv, d, refundAmount);
+      } else {
+        d.amount = newTotal;
       }
     }
   }
 
+  if (fullyReturned) {
+    for (let i = invoices.length - 1; i >= 0; i--) {
+      if (invoices[i] && invoices[i].id === inv.id) { invoices.splice(i, 1); break; }
+    }
+  }
   return true;
 }
 
-function findSaleById(saleId) {
-  for (let i = 0; i < products.length; i++) {
-    if (products[i].id === saleId) return products[i];
+function deleteInvoiceById(invoiceId) {
+  let inv = findInvoiceById(invoiceId);
+  if (!inv) return false;
+  let guard = 0;
+  while (inv.items && inv.items.length > 0 && guard < 10000) {
+    let qty = Number(inv.items[0].num) || 0;
+    if (qty <= 0) { inv.items.shift(); continue; }
+    if (!returnItemById(invoiceId, 0, qty)) return false;
+    guard++;
   }
-  return null;
+  return findInvoiceById(invoiceId) === null;
 }
 
-function getDebtForSale(saleId) {
-  for (let i = 0; i < debts.length; i++) {
-    if (debts[i] && debts[i].saleId === saleId && !debts[i].refund) return debts[i];
-  }
-  return null;
-}
-
-// حذف عملية بيع = تسجيل مرتجع كامل تلقائيًا (حتى يظهر في returns وتقرير Z)
-function deleteSaleById(saleId) {
-  let sale = findSaleById(saleId);
-  if (!sale) return false;
-  let num = Number(sale.num) || 0;
-  if (num <= 0) return false;
-  return returnSaleById(saleId, num);
-}
-
-// ===== Shared Return Dialog =====
-function openReturnSaleDialog(saleId, onDone) {
-  let sale = findSaleById(saleId);
-  if (!sale) return;
+// ===== Shared Return Dialog (per-item) =====
+function openReturnInvoiceDialog(invoiceId, onDone) {
+  let inv = findInvoiceById(invoiceId);
+  if (!inv) return;
 
   let overlay = document.createElement("div");
   overlay.className = "confirm-overlay";
-  let saleNumAttr = escapeAttr(Number(sale.num) || 0);
+  let rowsHtml = "";
+  for (let i = 0; i < inv.items.length; i++) {
+    let item = inv.items[i];
+    let maxQty = Number(item.num) || 0;
+    rowsHtml +=
+      '<div class="return-item-row" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">' +
+        '<span style="font-size:13px;">' + escapePrint(t("return_item_line", { product: item.name, num: maxQty })) + '</span>' +
+        '<input type="number" class="nameArea return-item-qty" data-index="' + i + '" value="' + maxQty + '" min="0" max="' + maxQty + '" style="width:90px; margin:0;">' +
+      '</div>';
+  }
   overlay.innerHTML =
     '<div class="confirm-box">' +
-      '<p>' + escapePrint(t("return_from")) + ' <strong>' + escapePrint(sale.name) + '</strong></p>' +
+      '<p><strong>' + escapePrint(t("return_dialog_title")) + ' #' + escapePrint(inv.id) + '</strong></p>' +
       '<p style="font-size:13px; color: var(--text-muted); margin-bottom:12px;">' +
-        escapePrint(t("return_sold_info", { num: sale.num, total: sale.total, currency: t("currency_" + getCurrencyCode()) })) +
+        escapePrint(t("return_sold_info", { num: getInvoiceItemsQty(inv), total: inv.total, currency: t("currency_" + getCurrencyCode()) })) +
       '</p>' +
-      '<label style="display:block; margin-bottom:6px; font-size:13px;">' + escapePrint(t("return_qty_label")) + '</label>' +
-      '<input type="number" id="returnQtyInput" class="nameArea" value="' + saleNumAttr + '" min="1" max="' + saleNumAttr + '" style="margin-bottom:16px;">' +
+      rowsHtml +
       '<div class="confirm-buttons">' +
         '<button class="btn-cancel">' + escapePrint(t("btn_cancel")) + '</button>' +
         '<button class="btn-confirm">' + escapePrint(t("btn_confirm_return")) + '</button>' +
@@ -651,34 +730,70 @@ function openReturnSaleDialog(saleId, onDone) {
   document.body.appendChild(overlay);
 
   overlay.querySelector(".btn-confirm").addEventListener("click", function() {
-    let qty = Number(overlay.querySelector("#returnQtyInput").value);
-    overlay.remove();
-    if (!Number.isFinite(qty) || qty <= 0 || qty > sale.num) {
-      showToast(t("toast_invalid_qty"), "error");
-      return;
-    }
-    let saleName = sale.name;
-    let refund = (Number(sale.total) || 0) / (Number(sale.num) || 1) * qty;
-    if (returnSaleById(sale.id, qty)) {
-      let saved = (typeof saveAll === "function") ? saveAll() : true;
-      if (!saved) {
-        if (typeof loadAll === "function") loadAll();
-        if (onDone) onDone();
-        else if (typeof loadProducts === "function") loadProducts();
+    let inputs = overlay.querySelectorAll(".return-item-qty");
+    let requests = [];
+    for (let i = 0; i < inputs.length; i++) {
+      let idx = Number(inputs[i].getAttribute("data-index"));
+      let qty = Number(inputs[i].value);
+      if (!Number.isFinite(qty) || qty < 0 || Math.floor(qty) !== qty) {
+        showToast(t("toast_invalid_qty"), "error");
         return;
       }
-      addAudit("sale_return", t("audit_d_sale_return", {
-        product: saleName,
-        num: qty,
-        amount: Math.round(refund * 100) / 100,
-        currency: t("currency_" + getCurrencyCode()),
-        saleId: sale.id
-      }));
-      showToast(t("toast_return_recorded"), "success");
-      if (onDone) onDone();
-    } else if (lastReturnError !== "product_not_found") {
-      showToast(t("toast_return_failed"), "error");
+      if (qty > 0) {
+        let freshInv = findInvoiceById(invoiceId);
+        let target = freshInv && freshInv.items ? freshInv.items[idx] : null;
+        let maxQty = target ? (Number(target.num) || 0) : 0;
+        if (!target || qty > maxQty) {
+          showToast(t("toast_invalid_qty"), "error");
+          return;
+        }
+        requests.push({ index: idx, qty: qty });
+      }
     }
+    if (requests.length === 0) {
+      showToast(t("return_none_selected"), "error");
+      return;
+    }
+
+    let beforeReturns = returns.length;
+    let anyFailed = false;
+    // ترتيب تنازلي حتى لا تتغير الفهارس عند حذف صنف كامل
+    requests.sort(function(a, b) { return b.index - a.index; });
+    for (let i = 0; i < requests.length; i++) {
+      if (!returnItemById(invoiceId, requests[i].index, requests[i].qty)) {
+        anyFailed = true;
+        break;
+      }
+    }
+    overlay.remove();
+    if (anyFailed && returns.length === beforeReturns) {
+      if (lastReturnError !== "product_not_found") showToast(t("toast_return_failed"), "error");
+      return;
+    }
+
+    let newReturns = returns.slice(beforeReturns);
+    let names = [];
+    let totalQty = 0;
+    let totalRefund = 0;
+    for (let i = 0; i < newReturns.length; i++) {
+      names.push(newReturns[i].itemName || newReturns[i].productName || "");
+      totalQty += Number(newReturns[i].qty) || 0;
+      totalRefund += Number(newReturns[i].amount) || 0;
+    }
+    if (!saveAll()) {
+      if (typeof loadAll === "function") loadAll();
+      if (onDone) onDone();
+      return;
+    }
+    addAudit("sale_return", t("audit_d_sale_return", {
+      product: names.join("، "),
+      num: totalQty,
+      amount: Math.round(totalRefund * 100) / 100,
+      currency: t("currency_" + getCurrencyCode()),
+      saleId: invoiceId
+    }));
+    showToast(t("toast_return_recorded"), "success");
+    if (onDone) onDone();
   });
   overlay.querySelector(".btn-cancel").addEventListener("click", function() {
     overlay.remove();
@@ -686,45 +801,53 @@ function openReturnSaleDialog(saleId, onDone) {
 }
 
 // ===== Receipt (80mm) — shared =====
-function buildReceiptHtml(sale) {
+function buildReceiptHtml(invoice) {
   let storeName = localStorage.getItem("storeName") || t("app_name");
-  let typeLabel = (sale.type === "wholesale") ? t("sale_type_label_wholesale") : t("sale_type_label_retail");
-  let payLabel = (sale.payment === "credit") ? t("payment_label_credit") : t("payment_label_cash");
+  let payLabel = (invoice.payment === "credit") ? t("payment_label_credit") : t("payment_label_cash");
   let currency = t("currency_" + getCurrencyCode());
 
-  let d = new Date(sale.date);
+  let d = new Date(invoice.date);
   let dateStr = isNaN(d.getTime()) ? "-" : d.toLocaleDateString(getLocale());
   let timeStr = isNaN(d.getTime()) ? "" : d.toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" });
 
   let customerRow = "";
-  if (sale.customer) {
+  if (invoice.customer) {
     customerRow =
       '<div class="th-row">' +
         '<span>' + t("receipt_customer") + '</span>' +
-        '<span>' + escapePrint(sale.customer) + '</span>' +
+        '<span>' + escapePrint(invoice.customer) + '</span>' +
       '</div>';
   }
 
-  let subtotal = getSaleSubtotal(sale);
-  let discountAmount = getSaleDiscount(sale);
-  let total = Number(sale.total) || 0;
-  let unitPrice = (sale.price !== undefined && sale.price !== null)
-    ? Number(sale.price)
-    : (Number(sale.num) ? (Number(sale.total) || 0) / Number(sale.num) : 0);
+  let itemsHtml = "";
+  if (Array.isArray(invoice.items)) {
+    for (let i = 0; i < invoice.items.length; i++) {
+      let item = invoice.items[i];
+      let itemType = (item.type || invoice.type) === "wholesale"
+        ? t("sale_type_label_wholesale")
+        : t("sale_type_label_retail");
+      itemsHtml +=
+        '<div class="th-item-name">' + escapePrint(item.name) + ' (' + escapePrint(itemType) + ')</div>' +
+        '<div class="th-item-calc">' +
+          escapePrint(item.num) + ' × ' + getItemPrice(item).toFixed(2) + ' = ' + getItemSubtotal(item).toFixed(2) + ' ' + escapePrint(currency) +
+        '</div>';
+    }
+  }
+
+  let subtotal = getInvoiceSubtotal(invoice);
+  let discountAmount = getInvoiceDiscount(invoice);
+  let total = Number(invoice.total) || 0;
 
   return (
     '<div class="thermal-doc">' +
       '<div class="th-shop">' + escapePrint(storeName) + '</div>' +
       '<div class="th-doc-type">' + escapePrint(t("receipt_title")) + '</div>' +
-      '<div class="th-invoice">#' + escapePrint(sale.id) + '</div>' +
+      '<div class="th-invoice">#' + escapePrint(invoice.id) + '</div>' +
       '<div class="th-sep"></div>' +
       '<div class="th-row"><span>' + escapePrint(t("receipt_date")) + '</span><span>' + escapePrint(dateStr) + ' - ' + escapePrint(timeStr) + '</span></div>' +
       customerRow +
       '<div class="th-sep"></div>' +
-      '<div class="th-item-name">' + escapePrint(sale.name) + ' (' + escapePrint(typeLabel) + ')</div>' +
-      '<div class="th-item-calc">' +
-        escapePrint(sale.num) + ' × ' + unitPrice.toFixed(2) + ' = ' + subtotal.toFixed(2) + ' ' + escapePrint(currency) +
-      '</div>' +
+      itemsHtml +
       '<div class="th-sep"></div>' +
       '<div class="th-row"><span>' + escapePrint(t("receipt_subtotal")) + '</span><span>' + subtotal.toFixed(2) + ' ' + escapePrint(currency) + '</span></div>' +
       '<div class="th-row"><span>' + escapePrint(t("receipt_discount")) + '</span><span>' + discountAmount.toFixed(2) + ' ' + escapePrint(currency) + '</span></div>' +
@@ -737,10 +860,10 @@ function buildReceiptHtml(sale) {
   );
 }
 
-function printReceiptById(saleId) {
-  let sale = findSaleById(saleId);
-  if (!sale) { showToast(t("sale_not_found"), "error"); return; }
-  printHtml("", buildReceiptHtml(sale), "receipt");
+function printReceiptById(invoiceId) {
+  let invoice = findInvoiceById(invoiceId);
+  if (!invoice) { showToast(t("sale_not_found"), "error"); return; }
+  printHtml("", buildReceiptHtml(invoice), "receipt");
 }
 
 // ===== Day Summary for Closing =====
@@ -755,13 +878,12 @@ function getDaySummary(dateStr) {
     expenses: 0
   };
 
-  for (let i = 0; i < products.length; i++) {
-    let sale = products[i];
-    if (getLocalDateStr(sale.date) === dateStr) {
-      if (sale.payment === "credit") s.salesCredit += Number(sale.total) || 0;
-      else s.salesCash += Number(sale.total) || 0;
-      s.discounts += getSaleDiscount(sale);
-    }
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || getLocalDateStr(inv.date) !== dateStr) continue;
+    if (inv.payment === "credit") s.salesCredit += Number(inv.total) || 0;
+    else s.salesCash += Number(inv.total) || 0;
+    s.discounts += getInvoiceDiscount(inv);
   }
 
   for (let i = 0; i < debts.length; i++) {
@@ -775,12 +897,12 @@ function getDaySummary(dateStr) {
     let r = returns[i];
     if (getLocalDateStr(r.date) !== dateStr) continue;
     let originalDate = r.originalSaleDate || null;
-    if (!originalDate && r.saleId !== undefined && r.saleId !== null) {
-      for (let j = 0; j < products.length; j++) {
-        if (products[j].id === r.saleId) { originalDate = products[j].date; break; }
-      }
+    let invoiceId = (r.invoiceId !== undefined && r.invoiceId !== null) ? r.invoiceId : r.saleId;
+    if (!originalDate && invoiceId !== undefined && invoiceId !== null) {
+      let inv = findInvoiceById(invoiceId);
+      if (inv) originalDate = inv.date;
     }
-    // مرتجع لبيع في نفس اليوم: البيع أصلاً مخفّض/محذوف من products فلا يُخصم مرة ثانية
+    // مرتجع لبيع في نفس اليوم: البيع أصلاً مخفّض/محذوف من invoices فلا يُخصم مرة ثانية
     if (originalDate && getLocalDateStr(originalDate) === dateStr) continue;
     if (r.wasCredit) s.returnsCredit += Number(r.amount) || 0;
     else s.returnsCash += Number(r.amount) || 0;
@@ -1251,25 +1373,31 @@ function performGlobalSearch(query) {
     html += '</div>';
   }
 
-  // Sales
+  // Sales (invoices with multiple items)
   let saleMatches = [];
-  for (let i = products.length - 1; i >= 0 && saleMatches.length < 5; i--) {
-    if (String(products[i].name || "").toLowerCase().indexOf(query) !== -1) {
-      saleMatches.push(products[i]);
+  for (let i = invoices.length - 1; i >= 0 && saleMatches.length < 5; i--) {
+    let inv = invoices[i];
+    if (!inv || !Array.isArray(inv.items)) continue;
+    let matchedNames = [];
+    for (let j = 0; j < inv.items.length; j++) {
+      if (String(inv.items[j].name || "").toLowerCase().indexOf(query) !== -1) {
+        matchedNames.push(inv.items[j].name);
+      }
     }
+    if (matchedNames.length > 0) saleMatches.push({ invoice: inv, names: matchedNames });
   }
   if (saleMatches.length > 0) {
     totalFound += saleMatches.length;
     html += '<div class="gs-section">';
     html += '<div class="gs-section-title">' + escapePrint(t("search_section_sales", { count: saleMatches.length })) + '</div>';
     for (let i = 0; i < saleMatches.length; i++) {
-      let s = saleMatches[i];
-      let payText = s.payment === "credit" ? t("payment_label_credit") : t("payment_label_cash");
+      let inv = saleMatches[i].invoice;
+      let payText = inv.payment === "credit" ? t("payment_label_credit") : t("payment_label_cash");
       html +=
         '<a class="gs-result" href="index.html">' +
           '<div class="gs-result-main">' +
-            '<div class="gs-result-title">' + escapePrint(s.name) + ' <span class="gs-amount">' + escapePrint(s.total) + ' ' + escapePrint(currency) + '</span></div>' +
-            '<div class="gs-result-sub">' + escapePrint(t("search_sale_sub", { num: s.num, payment: payText })) + '</div>' +
+            '<div class="gs-result-title">' + escapePrint(saleMatches[i].names.join("، ")) + ' <span class="gs-amount">' + escapePrint(inv.total) + ' ' + escapePrint(currency) + '</span></div>' +
+            '<div class="gs-result-sub">' + escapePrint(t("search_sale_sub", { num: getInvoiceItemsQty(inv), payment: payText })) + '</div>' +
           '</div>' +
           '<span class="gs-tag">' + escapePrint(t("search_tag_sale")) + '</span>' +
         '</a>';

@@ -1,20 +1,24 @@
 // ============================================
-// indexScript.js - شاشة البيع
+// indexScript.js - شاشة البيع (سلة + فواتير متعددة الأصناف)
 // ============================================
+
+let saleCart = [];
 
 window.addEventListener("pageshow", function() {
   loadAll();
   fillCustomerSelect();
   toggleCustomerField();
   toggleDiscountField();
-  loadProducts();
+  renderCart();
+  loadInvoices();
 });
 
 window.onDataReloaded = function() {
   fillCustomerSelect();
   toggleCustomerField();
   toggleDiscountField();
-  loadProducts();
+  renderCart();
+  loadInvoices();
 };
 
 function toggleCustomerField() {
@@ -148,49 +152,180 @@ function openNewCustomerModal() {
   setTimeout(function() { nameInput.focus(); }, 50);
 }
 
-function buildSaleCard(sale) {
-  let typeLabel = (sale.type === "wholesale") ? t("sale_type_label_wholesale") : t("sale_type_label_retail");
-  let payLabel = (sale.payment === "credit")
-    ? t("payment_label_credit") + " - " + (sale.customer || "")
+function getCartSubtotal() {
+  let total = 0;
+  for (let i = 0; i < saleCart.length; i++) {
+    total += getItemSubtotal(saleCart[i]);
+  }
+  return Math.round(total * 100) / 100;
+}
+
+function getCartQtyFor(name) {
+  let qty = 0;
+  for (let i = 0; i < saleCart.length; i++) {
+    if (saleCart[i].name === name) qty += Number(saleCart[i].num) || 0;
+  }
+  return qty;
+}
+
+function renderCart() {
+  let container = document.getElementById("cartItems");
+  if (!container) return;
+  let currency = t("currency_" + getCurrencyCode());
+
+  if (saleCart.length === 0) {
+    container.innerHTML = '<p style="font-size:13px; color:var(--text-muted); text-align:center; padding:12px 0;">' +
+      escapePrint(t("sale_cart_empty")) + '</p>';
+  } else {
+    let html = "";
+    for (let i = 0; i < saleCart.length; i++) {
+      let item = saleCart[i];
+      let itemSub = getItemSubtotal(item);
+      html +=
+        '<div class="product cart-item">' +
+          '<div class="product-details">' +
+            '<span class="productName">' + escapePrint(item.name) + '</span>' +
+            '<div class="product-meta">' +
+              '<span>' + escapePrint(t("sale_card_qty", { num: item.num })) + '</span>' +
+              '<span>' + escapePrint(getItemPrice(item).toFixed(2)) + ' × ' + escapePrint(item.num) + ' = ' + escapePrint(itemSub.toFixed(2)) + ' ' + escapePrint(currency) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="deleteBtn" onclick="removeCartItem(' + i + ')">' + escapePrint(t("sale_cart_remove")) + '</button>' +
+        '</div>';
+    }
+    container.innerHTML = html;
+  }
+
+  let totalEl = document.getElementById("cartTotal");
+  if (totalEl) totalEl.textContent = formatNumber(getCartSubtotal()) + " " + currency;
+}
+
+function removeCartItem(index) {
+  if (index < 0 || index >= saleCart.length) return false;
+  saleCart.splice(index, 1);
+  renderCart();
+  showToast(t("sale_cart_item_removed"), "info");
+  return true;
+}
+
+function pushCurrentProductToCart() {
+  sendAlert("buyAlert", "");
+
+  let name = document.getElementById("nameArea").value.trim();
+  let numRaw = document.getElementById("numArea").value.trim();
+  let saleType = document.getElementById("saleType").value;
+
+  if (!name) { sendAlert("buyAlert", t("err_product_name_required")); return { ok: false }; }
+  if (!numRaw) { sendAlert("buyAlert", t("err_qty_required")); return { ok: false }; }
+
+  let num = Number(numRaw);
+  if (!Number.isFinite(num) || num <= 0) {
+    sendAlert("buyAlert", t("err_qty_positive"));
+    return { ok: false };
+  }
+
+  if (!searchForName(totalProducts, name)) {
+    sendAlert("buyAlert", t("err_product_not_found", { name: name }));
+    return { ok: false };
+  }
+
+  let totalStock = searchForCount(totalProducts, name);
+  let available = totalStock - getCartQtyFor(name);
+  if (available < num) {
+    sendAlert("buyAlert", t("err_stock_not_enough", { count: available }));
+    return { ok: false };
+  }
+
+  let cost = searchForCost(totalProducts, name);
+  let price = (saleType === "wholesale")
+    ? searchForWholesalePrice(totalProducts, name)
+    : searchForRetailPrice(totalProducts, name);
+  let subtotal = Math.round(num * price * 100) / 100;
+
+  let existing = -1;
+  for (let i = 0; i < saleCart.length; i++) {
+    if (saleCart[i].name === name && saleCart[i].type === saleType && Number(saleCart[i].price) === Number(price)) {
+      existing = i;
+      break;
+    }
+  }
+  if (existing >= 0) {
+    saleCart[existing].num = (Number(saleCart[existing].num) || 0) + num;
+    saleCart[existing].subtotal = Math.round(saleCart[existing].num * Number(saleCart[existing].price) * 100) / 100;
+  } else {
+    saleCart.push({ name: name, num: num, cost: cost, price: price, subtotal: subtotal, type: saleType });
+  }
+  return { ok: true, name: name, num: num, type: saleType };
+}
+
+function addToCart() {
+  let res = pushCurrentProductToCart();
+  if (!res.ok) return false;
+  document.getElementById("nameArea").value = "";
+  document.getElementById("numArea").value = "";
+  renderCart();
+  showToast(t("sale_cart_item_added"), "success");
+  document.getElementById("nameArea").focus();
+  return true;
+}
+
+function buildInvoiceCard(invoice) {
+  let currency = t("currency_" + getCurrencyCode());
+  let typeLabel = (invoice.type === "wholesale") ? t("sale_type_label_wholesale") : t("sale_type_label_retail");
+  let payLabel = (invoice.payment === "credit")
+    ? t("payment_label_credit") + " - " + (invoice.customer || "")
     : t("payment_label_cash");
-  let discountAmount = getSaleDiscount(sale);
+  let discountAmount = getInvoiceDiscount(invoice);
   let discountHtml = "";
   if (discountAmount > 0) {
     discountHtml =
       '<span>' + escapePrint(t("sale_card_discount", {
         amount: discountAmount,
-        currency: t("currency_" + getCurrencyCode())
+        currency: currency
       })) + '</span>';
+  }
+
+  let itemsHtml = "";
+  if (Array.isArray(invoice.items)) {
+    for (let i = 0; i < invoice.items.length; i++) {
+      let item = invoice.items[i];
+      itemsHtml +=
+        '<div class="invoice-item-line">' +
+          '<span>' + escapePrint(item.name) + '</span>' +
+          '<span>' + escapePrint(item.num) + ' × ' + getItemPrice(item).toFixed(2) + ' = ' + getItemSubtotal(item).toFixed(2) + ' ' + escapePrint(currency) + '</span>' +
+        '</div>';
+    }
   }
 
   return (
     '<div class="product">' +
-      '<div class="product-details">' +
-        '<span class="productName">' + escapePrint(sale.name) +
+      '<div class="product-details" style="flex:1; min-width:0;">' +
+        '<span class="productName">#' + escapePrint(invoice.id) +
           ' <span style="font-size:10px; color:var(--text-muted);">(' +
           escapePrint(typeLabel) + ' - ' + escapePrint(payLabel) + ')</span></span>' +
-        '<div class="product-meta">' +
-          '<span>' + escapePrint(t("sale_card_qty", { num: sale.num })) + '</span>' +
+        itemsHtml +
+        '<div class="product-meta" style="flex-wrap:wrap;">' +
+          '<span class="invoice-date">' + escapePrint(formatDateTimeShort(invoice.date)) + '</span>' +
           discountHtml +
-          '<span>' + escapePrint(t("sale_card_total")) + ' <span class="productCost">' + escapePrint(sale.total) + ' ' + escapePrint(t("currency_" + getCurrencyCode())) + '</span></span>' +
+          '<span>' + escapePrint(t("sale_card_total")) + ' <span class="productCost">' + escapePrint((Number(invoice.total) || 0).toFixed(2)) + ' ' + escapePrint(currency) + '</span></span>' +
         '</div>' +
       '</div>' +
       '<div class="product-actions">' +
-        '<button class="printBtn" onclick="printReceiptById(' + Number(sale.id) + ')">' + escapePrint(t("btn_print")) + '</button>' +
-        '<button class="deleteBtn" data-id="' + Number(sale.id) + '" onclick="returnSale(this)">' + escapePrint(t("btn_return")) + '</button>' +
+        '<button class="printBtn" onclick="printReceiptById(' + Number(invoice.id) + ')">' + escapePrint(t("btn_print")) + '</button>' +
+        '<button class="deleteBtn" data-id="' + Number(invoice.id) + '" onclick="returnInvoice(this)">' + escapePrint(t("btn_return")) + '</button>' +
       '</div>' +
     '</div>'
   );
 }
 
-function loadProducts() {
+function loadInvoices() {
   let container = document.getElementById("byedProducts");
   if (!container) return;
 
-  let reversed = products.slice().reverse();
+  let reversed = invoices.slice().reverse();
   let html = "";
   for (let i = 0; i < reversed.length; i++) {
-    html += buildSaleCard(reversed[i]);
+    html += buildInvoiceCard(reversed[i]);
   }
   container.innerHTML = html;
 }
@@ -198,33 +333,27 @@ function loadProducts() {
 function buy() {
   sendAlert("buyAlert", "");
 
-  let name = document.getElementById("nameArea").value.trim();
-  let numRaw = document.getElementById("numArea").value.trim();
+  // دعم الإدخال السريع: لو الحقول فيها بيانات، أضفها للسلة أولاً
+  let nameVal = document.getElementById("nameArea").value.trim();
+  let numVal = document.getElementById("numArea").value.trim();
+  if (nameVal !== "" || numVal !== "") {
+    let res = pushCurrentProductToCart();
+    if (!res.ok) return false;
+    document.getElementById("nameArea").value = "";
+    document.getElementById("numArea").value = "";
+    renderCart();
+  }
+
+  if (saleCart.length === 0) {
+    sendAlert("buyAlert", t("sale_cart_empty_err"));
+    return false;
+  }
+
   let saleType = document.getElementById("saleType").value;
   let paymentType = document.getElementById("paymentType").value;
   let customerSelect = document.getElementById("customerSelect");
   let discountType = document.getElementById("discountType").value;
   let discountValueRaw = document.getElementById("discountValue").value.trim();
-
-  if (!name) { sendAlert("buyAlert", t("err_product_name_required")); return false; }
-  if (!numRaw) { sendAlert("buyAlert", t("err_qty_required")); return false; }
-
-  let num = Number(numRaw);
-  if (!Number.isFinite(num) || num <= 0) {
-    sendAlert("buyAlert", t("err_qty_positive"));
-    return false;
-  }
-
-  if (!searchForName(totalProducts, name)) {
-    sendAlert("buyAlert", t("err_product_not_found", { name: name }));
-    return false;
-  }
-
-  let totalStock = searchForCount(totalProducts, name);
-  if (totalStock < num) {
-    sendAlert("buyAlert", t("err_stock_not_enough", { count: totalStock }));
-    return false;
-  }
 
   let customer = null;
   if (paymentType === "credit") {
@@ -246,21 +375,30 @@ function buy() {
     }
   }
 
-  let cost = searchForCost(totalProducts, name);
-  let price = (saleType === "wholesale")
-    ? searchForWholesalePrice(totalProducts, name)
-    : searchForRetailPrice(totalProducts, name);
+  let cartSubtotal = getCartSubtotal();
+  let discountResult = calculateDiscount(cartSubtotal, discountType || null, discountValue);
 
-  let subtotal = Math.round(num * price * 100) / 100;
-  let discountResult = calculateDiscount(subtotal, discountType || null, discountValue);
+  let itemsCopy = [];
+  let totalQty = 0;
+  let names = [];
+  for (let i = 0; i < saleCart.length; i++) {
+    let item = saleCart[i];
+    itemsCopy.push({
+      name: item.name,
+      num: item.num,
+      cost: item.cost,
+      price: item.price,
+      subtotal: getItemSubtotal(item),
+      type: item.type
+    });
+    totalQty += Number(item.num) || 0;
+    names.push(item.name);
+  }
 
-  let sale = {
-    id: ++nextSaleId,
-    name: name,
-    num: num,
-    cost: cost,
-    price: price,
-    subtotal: subtotal,
+  let invoice = {
+    id: ++nextInvoiceId,
+    items: itemsCopy,
+    subtotal: cartSubtotal,
     discountType: discountType || null,
     discountValue: discountType ? discountValue : 0,
     discountAmount: discountResult.discountAmount,
@@ -272,17 +410,19 @@ function buy() {
     date: new Date().toISOString()
   };
 
-  products.push(sale);
-  decreaseCount(totalProducts, name, num);
+  invoices.push(invoice);
+  for (let i = 0; i < itemsCopy.length; i++) {
+    decreaseCount(totalProducts, itemsCopy[i].name, itemsCopy[i].num);
+  }
 
   if (paymentType === "credit" && customer) {
     debts.push({
       id: ++nextDebtId,
-      saleId: sale.id,
+      invoiceId: invoice.id,
       customerId: customer.id,
       customer: customer.name,
-      amount: sale.total,
-      date: sale.date,
+      amount: invoice.total,
+      date: invoice.date,
       paid: false,
       paidDate: null
     });
@@ -292,19 +432,23 @@ function buy() {
     loadAll();
     fillCustomerSelect();
     toggleCustomerField();
-    loadProducts();
+    toggleDiscountField();
+    renderCart();
+    loadInvoices();
     return false;
   }
+
   addAudit("sale_add", t("audit_d_sale_add", {
-    product: name,
-    num: num,
-    total: sale.total,
+    product: names.join("، "),
+    num: totalQty,
+    total: invoice.total,
     currency: t("currency_" + getCurrencyCode()),
     payment: paymentType === "credit" ? t("payment_label_credit") : t("payment_label_cash")
   }));
 
-  let container = document.getElementById("byedProducts");
-  if (container) container.insertAdjacentHTML("afterbegin", buildSaleCard(sale));
+  saleCart = [];
+  renderCart();
+  loadInvoices();
 
   document.getElementById("nameArea").value = "";
   document.getElementById("numArea").value = "";
@@ -314,17 +458,22 @@ function buy() {
   if (customerSelect) customerSelect.value = "";
   document.getElementById("nameArea").focus();
 
-  let remainingStock = totalStock - num;
-  if (remainingStock <= 5) {
+  let lowItem = null;
+  let lowCount = 0;
+  for (let i = 0; i < itemsCopy.length; i++) {
+    let remaining = searchForCount(totalProducts, itemsCopy[i].name);
+    if (remaining <= 5) { lowItem = itemsCopy[i].name; lowCount = remaining; break; }
+  }
+  if (lowItem) {
     setTimeout(function() {
-      sendAlert("buyAlert", t("toast_remaining_low", { name: name, count: remainingStock }));
+      sendAlert("buyAlert", t("toast_remaining_low", { name: lowItem, count: lowCount }));
     }, 100);
   }
 
   showToast(t("toast_sale_added"), "success");
   if (paymentType === "credit" && customer) {
     showToast(t("toast_debt_created", {
-      amount: sale.total,
+      amount: invoice.total,
       currency: t("currency_" + getCurrencyCode()),
       customer: customer.name
     }), "warning");
@@ -334,10 +483,11 @@ function buy() {
 }
 
 // ===== Return Dialog =====
-function returnSale(btn) {
+function returnInvoice(btn) {
   let id = Number(btn.getAttribute("data-id"));
-  openReturnSaleDialog(id, function() {
-    loadProducts();
+  openReturnInvoiceDialog(id, function() {
+    loadInvoices();
+    renderCart();
   });
 }
 

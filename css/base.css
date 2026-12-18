@@ -1,0 +1,166 @@
+/* ============================================================
+   TABLE OF CONTENTS
+   1.  Fonts & Design Tokens
+   2.  Base & Reset
+   3.  App Layout (Sidebar + Main)
+   4.  Typography & Page Header
+   5.  Cards & Panels
+   6.  Forms & Inputs
+   7.  Buttons
+   8.  Alerts
+   9.  Sales Page & Product Cards
+   10. Tables (Inventory & Debts & Expenses)
+   11. Dashboard (KPIs, Charts, Insights)
+   12. Badges
+   13. Settings
+   14. Toast & Confirm Modal
+   15. Responsive Media Queries
+   ============================================================ */
+
+/* Local fonts (offline / Desktop build) — no Google Fonts CDN dependency */
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../Fonts/IBMPlexSansArabic-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../Fonts/IBMPlexSansArabic-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../Fonts/IBMPlexSansArabic-SemiBold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../Fonts/IBMPlexSansArabic-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../Fonts/JetBrainsMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../Fonts/JetBrainsMono-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../Fonts/JetBrainsMono-SemiBold.woff2') format('woff2');
+}
+
+
+/* ============================================================
+   1. FONTS & DESIGN TOKENS
+   ============================================================ */
+:root {
+  --font-ui: 'IBM Plex Sans Arabic', Tahoma, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+
+  /* Light Theme */
+  --bg-app: #F9FAFB;
+  --bg-sidebar: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #F3F4F6;
+  --bg-active: #E5E7EB;
+
+  --text-main: #111827;
+  --text-muted: #6B7280;
+
+  --border-light: #E5E7EB;
+  --border-focus: #3B82F6;
+
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-text: #FFFFFF;
+
+  --danger: #EF4444;
+  --danger-bg: #FEF2F2;
+
+  --success: #10B981;
+  --success-bg: #ECFDF5;
+
+  --warning: #F59E0B;
+  --warning-bg: #FEF3C7;
+
+  /* Sizes */
+  --sidebar-w: 260px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  --transition: 0.15s ease;
+}
+
+body.dark-theme {
+  --bg-app: #0F1115;
+  --bg-sidebar: #181A20;
+  --bg-surface: #181A20;
+  --bg-hover: #272932;
+  --bg-active: #323642;
+
+  --text-main: #F3F4F6;
+  --text-muted: #9CA3AF;
+
+  --border-light: #272932;
+  --border-focus: #60A5FA;
+
+  --primary: #3B82F6;
+  --primary-hover: #60A5FA;
+
+  --danger: #F87171;
+  --danger-bg: #451A1A;
+
+  --success: #34D399;
+  --success-bg: #064E3B;
+
+  --warning: #FBBF24;
+  --warning-bg: #3D2807;
+}
+
+
+/* ============================================================
+   2. BASE & RESET
+   ============================================================ */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  min-height: 100vh;
+}
+
+body {
+  font-family: var(--font-ui);
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: row;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+

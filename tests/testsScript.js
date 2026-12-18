@@ -23,8 +23,8 @@
 
   function resetState() {
     localStorage.clear();
-    products = [];
-    nextSaleId = 0;
+    invoices = [];
+    nextInvoiceId = 0;
     expenses = [];
     nextExpenseId = 0;
     debts = [];
@@ -51,13 +51,25 @@
     return Math.abs(a - b) <= eps;
   }
 
-  function makeSale(overrides) {
-    let sale = {
-      id: 1,
+  function makeItem(overrides) {
+    let item = {
       name: "Test Product",
       num: 3,
       cost: 5,
       price: 10,
+      subtotal: 30,
+      type: "retail"
+    };
+    if (overrides) {
+      for (let k in overrides) item[k] = overrides[k];
+    }
+    return item;
+  }
+
+  function makeInvoice(overrides) {
+    let invoice = {
+      id: 1,
+      items: [makeItem()],
       subtotal: 30,
       discountType: null,
       discountValue: 0,
@@ -70,9 +82,9 @@
       date: new Date().toISOString()
     };
     if (overrides) {
-      for (let k in overrides) sale[k] = overrides[k];
+      for (let k in overrides) invoice[k] = overrides[k];
     }
-    return sale;
+    return invoice;
   }
 
   // محاكاة QuotaExceededError على localStorage.setItem مع استرجاع آمن
@@ -161,99 +173,106 @@
       }
     },
     {
-      name: "returnSaleById (full return)",
+      name: "returnItemById (full return)",
       run: function() {
         resetState();
         totalProducts.push({ name: "Test Product", count: 7, cost: 5, retailPrice: 10, wholesalePrice: 8 });
-        products.push(makeSale({ id: 1, num: 3, payment: "credit", customer: "Ahmed", total: 30 }));
-        debts.push({ id: 1, saleId: 1, customer: "Ahmed", amount: 30, paid: false });
-        nextSaleId = 1;
+        invoices.push(makeInvoice({
+          id: 1, items: [makeItem({ num: 3 })], payment: "credit",
+          customer: "Ahmed", customerId: 1
+        }));
+        debts.push({ id: 1, invoiceId: 1, customer: "Ahmed", customerId: 1, amount: 30, paid: false });
+        nextInvoiceId = 1;
         nextDebtId = 1;
 
-        let ok = returnSaleById(1, 3);
+        let ok = returnItemById(1, 0, 3);
         assert(ok === true, "full return should succeed");
-        assert(products.length === 0, "sale should be removed");
+        assert(invoices.length === 0, "invoice should be removed");
         assert(totalProducts[0].count === 10, "stock restored fully, got " + totalProducts[0].count);
         assert(debts.length === 0, "linked credit debt removed");
         assert(returns.length === 1 && returns[0].qty === 3, "return record qty 3");
         assert(returns[0].amount === 30 && returns[0].wasCredit === true, "return amount/credit flag");
+        assert(returns[0].invoiceId === 1 && returns[0].itemName === "Test Product", "return invoiceId/itemName");
         assert(nextReturnId === 1, "nextReturnId incremented");
 
-        assert(returnSaleById(999, 1) === false, "unknown sale fails");
-        return "sale removed, stock=10, debt removed";
+        assert(returnItemById(999, 0, 1) === false, "unknown invoice fails");
+        assert(returnItemById(1, 0, 1) === false, "removed invoice fails");
+        return "invoice removed, stock=10, debt removed";
       }
     },
     {
-      name: "returnSaleById (partial with discount)",
+      name: "returnItemById (partial with discount)",
       run: function() {
         resetState();
         totalProducts.push({ name: "Test Product", count: 5, cost: 5, retailPrice: 10, wholesalePrice: 8 });
-        products.push(makeSale({
-          id: 1, num: 5, price: 10, subtotal: 50,
+        invoices.push(makeInvoice({
+          id: 1, items: [makeItem({ num: 5, subtotal: 50 })], subtotal: 50,
           discountType: "fixed", discountValue: 10, discountAmount: 10, total: 40,
-          payment: "credit", customer: "Ahmed"
+          payment: "credit", customer: "Ahmed", customerId: 1
         }));
-        debts.push({ id: 1, saleId: 1, customer: "Ahmed", amount: 40, paid: false });
-        nextSaleId = 1;
+        debts.push({ id: 1, invoiceId: 1, customer: "Ahmed", customerId: 1, amount: 40, paid: false });
+        nextInvoiceId = 1;
         nextDebtId = 1;
 
-        let ok = returnSaleById(1, 2);
+        let ok = returnItemById(1, 0, 2);
         assert(ok === true, "partial return should succeed");
-        let sale = products[0];
-        assert(sale.num === 3, "num should be 3, got " + sale.num);
-        assert(approx(sale.total, 24), "total proportional (40/5)*3=24, got " + sale.total);
-        assert(approx(sale.subtotal, 30), "subtotal=30, got " + sale.subtotal);
-        assert(approx(sale.discountAmount, 6), "discount=6, got " + sale.discountAmount);
+        let inv = invoices[0];
+        assert(inv.items[0].num === 3, "num should be 3, got " + inv.items[0].num);
+        assert(approx(inv.total, 24), "total proportional (40/5)*3=24, got " + inv.total);
+        assert(approx(inv.subtotal, 30), "subtotal=30, got " + inv.subtotal);
+        assert(approx(inv.discountAmount, 6), "discount=6, got " + inv.discountAmount);
         assert(totalProducts[0].count === 7, "stock increased by 2, got " + totalProducts[0].count);
         assert(debts.length === 1 && approx(debts[0].amount, 24), "debt updated to 24, got " + debts[0].amount);
         assert(returns.length === 1 && approx(returns[0].amount, 16), "refund amount 16, got " + returns[0].amount);
 
-        assert(returnSaleById(1, 0) === false, "qty 0 rejected");
-        assert(returnSaleById(1, 99) === false, "qty > num rejected");
+        assert(returnItemById(1, 0, 0) === false, "qty 0 rejected");
+        assert(returnItemById(1, 0, 99) === false, "qty > num rejected");
         return "num=3, total=24, subtotal=30, discount=6";
       }
     },
     {
-      name: "returnSaleById (legacy sale without price/subtotal)",
+      name: "returnItemById (legacy item without price/subtotal)",
       run: function() {
         resetState();
         totalProducts.push({ name: "Old Product", count: 0, cost: 4, retailPrice: 8, wholesalePrice: 7 });
-        products.push({
-          id: 7, name: "Old Product", num: 4, total: 40,
-          type: "retail", payment: "cash", date: new Date().toISOString()
-        });
+        invoices.push(makeInvoice({
+          id: 7,
+          items: [{ name: "Old Product", num: 4, total: 40, type: "retail" }],
+          subtotal: undefined,
+          total: 40
+        }));
 
-        assert(returnSaleById(7, 1) === true, "legacy partial return succeeds");
-        let sale = products[0];
-        assert(sale.num === 3, "legacy num=3");
-        assert(approx(sale.total, 30), "legacy total proportional 30, got " + sale.total);
-        assert(sale.subtotal === undefined, "legacy sale subtotal stays undefined");
+        assert(returnItemById(7, 0, 1) === true, "legacy partial return succeeds");
+        let inv = invoices[0];
+        assert(inv.items[0].num === 3, "legacy num=3");
+        assert(approx(inv.total, 30), "legacy total proportional 30, got " + inv.total);
+        assert(approx(inv.items[0].subtotal, 30), "legacy item subtotal derived 30, got " + inv.items[0].subtotal);
         assert(returns[0].amount === 10, "legacy refund 10");
         return "legacy total=30, refund=10";
       }
     },
     {
-      name: "deleteSaleById records full return",
+      name: "deleteInvoiceById records full return",
       run: function() {
         resetState();
         totalProducts.push({ name: "Test Product", count: 2, cost: 5, retailPrice: 10, wholesalePrice: 8 });
-        products.push(makeSale({ id: 5, num: 2, payment: "cash", total: 20, subtotal: 20 }));
-        products.push(makeSale({ id: 6, num: 1, payment: "credit", customer: "Ali", total: 30 }));
-        debts.push({ id: 1, saleId: 6, customer: "Ali", amount: 30, paid: false });
+        invoices.push(makeInvoice({ id: 5, items: [makeItem({ num: 2, subtotal: 20 })], subtotal: 20, total: 20, payment: "cash" }));
+        invoices.push(makeInvoice({ id: 6, items: [makeItem({ num: 1, subtotal: 30, price: 30 })], subtotal: 30, total: 30, payment: "credit", customer: "Ali", customerId: 2 }));
+        debts.push({ id: 1, invoiceId: 6, customer: "Ali", customerId: 2, amount: 30, paid: false });
 
-        assert(deleteSaleById(5) === true, "cash sale delete succeeds");
-        assert(products.length === 1 && products[0].id === 6, "cash sale removed, credit remains");
+        assert(deleteInvoiceById(5) === true, "cash invoice delete succeeds");
+        assert(invoices.length === 1 && invoices[0].id === 6, "cash invoice removed, credit remains");
         assert(totalProducts[0].count === 4, "stock restored by 2, got " + totalProducts[0].count);
         assert(returns.length === 1, "full return recorded");
         assert(returns[0].qty === 2 && approx(returns[0].amount, 20) && returns[0].wasCredit === false, "return fields");
         let summary = getDaySummary(getTodayStr());
         assert(approx(summary.returnsCash, 0), "same-day full return not double-counted in Z, got " + summary.returnsCash);
 
-        assert(deleteSaleById(6) === true, "credit sale delete succeeds");
-        assert(products.length === 0, "credit sale removed");
+        assert(deleteInvoiceById(6) === true, "credit invoice delete succeeds");
+        assert(invoices.length === 0, "credit invoice removed");
         assert(debts.length === 0, "linked debt removed");
         assert(returns.length === 2 && approx(returns[1].amount, 30), "credit return recorded");
-        assert(deleteSaleById(999) === false, "unknown sale returns false");
+        assert(deleteInvoiceById(999) === false, "unknown invoice returns false");
         return "delete logs full return, same-day Z not double-counted";
       }
     },
@@ -264,16 +283,16 @@
         let today = getTodayStr();
         let yesterday = new Date(Date.now() - 86400000).toISOString();
 
-        products.push(makeSale({
+        invoices.push(makeInvoice({
           id: 1, total: 90, subtotal: 100, discountAmount: 10,
           payment: "cash", date: new Date().toISOString()
         }));
-        products.push(makeSale({
+        invoices.push(makeInvoice({
           id: 2, total: 50, subtotal: 50, discountAmount: 0,
           payment: "credit", date: new Date().toISOString()
         }));
-        products.push(makeSale({
-          id: 3, total: 500, payment: "cash", date: yesterday
+        invoices.push(makeInvoice({
+          id: 3, total: 500, subtotal: 500, payment: "cash", date: yesterday
         }));
 
         debts.push({ id: 1, amount: 70, paid: true, paidDate: new Date().toISOString() });
@@ -313,18 +332,27 @@
       }
     },
     {
-      name: "getGrossProfit (legacy sale without price)",
+      name: "getGrossProfit (multi-item invoices)",
       run: function() {
         resetState();
-        products = [
-          { id: 1, name: "Legacy", num: 2, total: 20, cost: 6 },
-          { id: 2, name: "Legacy2", num: 3, total: 30, cost: 5 }
+        invoices = [
+          makeInvoice({
+            id: 1,
+            items: [
+              makeItem({ name: "Legacy", num: 2, cost: 6, price: 10, subtotal: 20 }),
+              makeItem({ name: "Legacy2", num: 3, cost: 5, price: 10, subtotal: 30 })
+            ],
+            subtotal: 50, total: 50
+          })
         ];
-        let gross = getGrossProfit();
-        assert(approx(gross, 23), "legacy gross profit should be 23, got " + gross);
-        products.push({ id: 3, name: "Priced", num: 1, total: 999, cost: 4, price: 10 });
-        assert(approx(getGrossProfit(), 29), "explicit price used, got " + getGrossProfit());
-        return "legacy margin profit=23";
+        assert(approx(getGrossProfit(), 23), "multi-item gross profit should be 23, got " + getGrossProfit());
+        invoices.push(makeInvoice({
+          id: 2,
+          items: [makeItem({ name: "Priced", num: 1, cost: 4, price: 10, subtotal: 10 })],
+          subtotal: 10, total: 10
+        }));
+        assert(approx(getGrossProfit(), 29), "added invoice profit 6 -> 29, got " + getGrossProfit());
+        return "multi-item cost/revenue profit=29";
       }
     },
     {
@@ -356,10 +384,11 @@
 
         resetState();
         saveAll();
-        assert(localStorage.getItem("products") === "[]", "saveAll writes products");
+        assert(localStorage.getItem("invoices") === "[]", "saveAll writes invoices");
         assert(localStorage.getItem("customers") === "[]", "saveAll writes customers");
         assert(localStorage.getItem("auditLog") === "[]", "saveAll writes auditLog");
-        assert(localStorage.getItem("schema_version") === "3", "saveAll writes schema_version 3");
+        assert(JSON.parse(localStorage.getItem("nextInvoiceId")) === 0, "saveAll writes nextInvoiceId");
+        assert(localStorage.getItem("schema_version") === "4", "saveAll writes schema_version 4");
         loadAll();
         assert(Array.isArray(customers) && Array.isArray(auditLog), "loadAll loads new arrays");
         return "BOM, escaping, headers, saveAll/loadAll new keys OK";
@@ -504,7 +533,7 @@
       }
     },
     {
-      name: "schema migration (legacy data -> v3)",
+      name: "schema migration (legacy data -> v4)",
       run: function() {
         resetState();
         localStorage.clear();
@@ -512,23 +541,36 @@
           id: 1, name: "Legacy", num: 2, total: 20,
           type: "retail", payment: "cash", date: new Date().toISOString()
         }]));
+        localStorage.setItem("nextSaleId", JSON.stringify(1));
         localStorage.setItem("totalProducts", JSON.stringify([{ name: "Legacy", count: 5 }]));
-        localStorage.setItem("debts", JSON.stringify([{ id: 1, customer: "Omar", amount: 10 }]));
+        localStorage.setItem("debts", JSON.stringify([{ id: 1, saleId: 1, customer: "Omar", amount: 10 }]));
+        localStorage.setItem("returns", JSON.stringify([{ id: 1, saleId: 1, productName: "Legacy", qty: 1, amount: 10, date: new Date().toISOString() }]));
         assert(localStorage.getItem("schema_version") === null, "legacy data has no schema_version");
 
         loadAll();
-        assert(localStorage.getItem("schema_version") === "3", "schema_version upgraded to 3");
-        assert(getSchemaVersion() === 3, "getSchemaVersion returns 3");
-        assert(products[0].price === 10, "legacy price derived = 10, got " + products[0].price);
-        assert(products[0].subtotal === 20, "legacy subtotal initialized");
-        assert(products[0].discountType === null && products[0].discountValue === 0 && products[0].discountAmount === 0, "legacy discount defaults");
-        assert(products[0].customerId === null, "legacy customerId null");
+        assert(localStorage.getItem("schema_version") === "4", "schema_version upgraded to 4");
+        assert(getSchemaVersion() === 4, "getSchemaVersion returns 4");
+        assert(invoices.length === 1, "legacy sale converted to invoice");
+        let inv = invoices[0];
+        assert(inv.id === 1 && inv.items.length === 1, "invoice id/items preserved");
+        assert(inv.items[0].name === "Legacy" && inv.items[0].num === 2, "item fields migrated");
+        assert(inv.items[0].price === 10, "legacy price derived = 10, got " + inv.items[0].price);
+        assert(inv.items[0].subtotal === 20, "legacy subtotal initialized");
+        assert(inv.subtotal === 20 && inv.total === 20, "invoice totals migrated");
+        assert(inv.discountType === null && inv.discountValue === 0 && inv.discountAmount === 0, "legacy discount defaults");
+        assert(inv.customerId === null, "legacy customerId null");
         assert(totalProducts[0].cost === 0 && totalProducts[0].retailPrice === 0 && totalProducts[0].wholesalePrice === 0, "product defaults added");
         assert(totalProducts[0].id === 1 && totalProducts[0].barcode === "P0001", "v3 product id/barcode added");
         assert(debts[0].customerId === null && debts[0].paid === false && debts[0].paidDate === null, "debt defaults added");
-        let savedProducts = JSON.parse(localStorage.getItem("products"));
-        assert(savedProducts[0].price === 10 && savedProducts[0].customerId === null, "migration saved to localStorage");
-        return "missing schema_version -> migrated & saved v3";
+        assert(debts[0].invoiceId === 1 && debts[0].saleId === undefined, "debt saleId -> invoiceId");
+        assert(returns[0].invoiceId === 1 && returns[0].saleId === undefined, "return saleId -> invoiceId");
+        assert(returns[0].itemName === "Legacy", "return itemName added");
+        assert(nextInvoiceId === 1, "nextInvoiceId migrated from nextSaleId, got " + nextInvoiceId);
+        let savedInvoices = JSON.parse(localStorage.getItem("invoices"));
+        assert(savedInvoices.length === 1 && savedInvoices[0].items[0].price === 10, "migration saved invoices");
+        assert(localStorage.getItem("products") === null, "legacy products key removed after save");
+        assert(localStorage.getItem("nextSaleId") === null, "legacy nextSaleId key removed after save");
+        return "missing schema_version -> migrated & saved v4 invoices";
       }
     },
     {
@@ -646,10 +688,10 @@
         let originalSet = storage.setItem;
         try {
           resetState();
-          products = [makeSale({ id: 1, name: "Old", total: 10 })];
+          invoices = [makeInvoice({ id: 1, total: 10 })];
           saveAll();
-          let oldProductsRaw = storage.getItem("products");
-          products.push(makeSale({ id: 2, name: "New", total: 50 }));
+          let oldInvoicesRaw = storage.getItem("invoices");
+          invoices.push(makeInvoice({ id: 2, name: "New", total: 50 }));
           let originalToast = showToast;
           let toasts = [];
           showToast = function(msg) { toasts.push(msg); };
@@ -679,7 +721,7 @@
             showToast = originalToast;
           }
           assert(ok === false, "saveAll returns false on partial failure");
-          assert(storage.getItem("products") === oldProductsRaw, "products rolled back after failure");
+          assert(storage.getItem("invoices") === oldInvoicesRaw, "invoices rolled back after failure");
           assert(toasts.length >= 1, "failure toast shown");
         } finally {
           try { storage.setItem = originalSet; } catch (e) {}
@@ -689,7 +731,7 @@
       }
     },
     {
-      name: "migration v2 -> v3 (barcode/id stable & unique)",
+      name: "migration v2 -> v4 (barcode/id stable & unique)",
       run: function() {
         let snap = snapshotLocalStorage();
         try {
@@ -702,45 +744,58 @@
             { id: 5, name: "HasId", barcode: "CUSTOM", count: 1, cost: 1, retailPrice: 2, wholesalePrice: 1 }
           ]));
           loadAll();
-          assert(getSchemaVersion() === 3, "version bumped to 3");
+          assert(getSchemaVersion() === 4, "version bumped to 4");
           assert(totalProducts[0].id === 6, "missing id generated after max id, got " + totalProducts[0].id);
           assert(totalProducts[0].barcode === "P0006", "barcode derived from id, got " + totalProducts[0].barcode);
           assert(totalProducts[1].id === 5 && totalProducts[1].barcode === "CUSTOM", "existing id/barcode preserved");
           assert(nextProductId === 6, "nextProductId advanced, got " + nextProductId);
+          assert(Array.isArray(invoices) && invoices.length === 0, "empty invoices array");
         } finally {
           restoreLocalStorage(snap);
         }
-        return "v2->v3 assigns unique id/barcode and preserves existing";
+        return "v2->v4 assigns unique id/barcode and preserves existing";
       }
     },
     {
-      name: "returnSaleById (credit paid refund + partial unpaid)",
+      name: "returnItemById (credit paid refund + partial unpaid)",
       run: function() {
         let snap = snapshotLocalStorage();
         try {
           resetState();
           let iso = new Date().toISOString();
           totalProducts = [{ id: 1, name: "P", count: 2, cost: 4, retailPrice: 10, wholesalePrice: 8, barcode: "P0001" }];
-          products = [makeSale({ id: 7, name: "P", num: 2, cost: 4, price: 10, subtotal: 20, total: 20, payment: "credit", customer: "Ali", customerId: 3, date: iso })];
-          debts = [{ id: 1, saleId: 7, customerId: 3, customer: "Ali", amount: 20, date: iso, paid: true, paidDate: iso }];
-          nextProductId = 1; nextSaleId = 7; nextReturnId = 0; nextDebtId = 1;
-          assert(returnSaleById(7, 2) === true, "full return succeeds");
-          assert(products.length === 0, "sale removed after full return");
+          invoices = [makeInvoice({
+            id: 7,
+            items: [makeItem({ name: "P", num: 2, cost: 4, price: 10, subtotal: 20 })],
+            subtotal: 20, total: 20, payment: "credit", customer: "Ali", customerId: 3, date: iso
+          })];
+          debts = [{ id: 1, invoiceId: 7, customerId: 3, customer: "Ali", amount: 20, date: iso, paid: true, paidDate: iso }];
+          nextProductId = 1; nextInvoiceId = 7; nextReturnId = 0; nextDebtId = 1;
+          assert(returnItemById(7, 0, 2) === true, "full return succeeds");
+          assert(invoices.length === 0, "invoice removed after full return");
           assert(totalProducts[0].count === 4, "stock restored to 4");
           assert(returns.length === 1 && returns[0].amount === 20 && returns[0].wasCredit === true, "full return logged");
+          assert(returns[0].itemName === "P" && returns[0].invoiceId === 7, "full return itemName/invoiceId");
           assert(debts.length === 2, "paid debt kept + refund entry");
           assert(debts[0].amount === 20 && debts[0].paid === true, "original paid debt untouched");
           assert(debts[1].amount === -20 && debts[1].refund === true && debts[1].paid === true, "negative refund entry created");
+          assert(debts[1].invoiceId === 7, "refund entry linked to invoiceId");
 
           resetState();
           totalProducts = [{ id: 1, name: "Q", count: 1, cost: 5, retailPrice: 10, wholesalePrice: 8, barcode: "P0001" }];
-          products = [makeSale({ id: 8, name: "Q", num: 3, cost: 5, price: 10, subtotal: 30, total: 30, payment: "credit", customer: "Sara", customerId: 4, date: iso })];
-          debts = [{ id: 1, saleId: 8, customerId: 4, customer: "Sara", amount: 30, date: iso, paid: false, paidDate: null }];
-          nextProductId = 1; nextSaleId = 8; nextReturnId = 0; nextDebtId = 1;
-          assert(returnSaleById(8, 1) === true, "partial return succeeds");
-          assert(products.length === 1 && products[0].num === 2 && approx(products[0].total, 20), "sale decremented to qty 2 / total 20");
+          invoices = [makeInvoice({
+            id: 8,
+            items: [makeItem({ name: "Q", num: 3, cost: 5, price: 10, subtotal: 30 })],
+            subtotal: 30, total: 30, payment: "credit", customer: "Sara", customerId: 4, date: iso
+          })];
+          debts = [{ id: 1, invoiceId: 8, customerId: 4, customer: "Sara", amount: 30, date: iso, paid: false, paidDate: null }];
+          nextProductId = 1; nextInvoiceId = 8; nextReturnId = 0; nextDebtId = 1;
+          assert(returnItemById(8, 0, 1) === true, "partial return succeeds");
+          let inv = invoices[0];
+          assert(invoices.length === 1 && inv.items[0].num === 2 && approx(inv.total, 20), "invoice decremented to qty 2 / total 20");
           assert(totalProducts[0].count === 2, "stock restored by 1");
           assert(debts.length === 1 && approx(debts[0].amount, 20), "unpaid debt reduced to 20");
+          assert(returns[0].itemName === "Q" && returns[0].invoiceId === 8, "partial return itemName/invoiceId");
           assert(lastReturnError === "", "no error flag");
         } finally {
           restoreLocalStorage(snap);
@@ -758,10 +813,10 @@
           let now = new Date();
           let yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
           let todayIso = today + "T12:00:00";
-          products = [makeSale({ id: 1, name: "A", num: 1, total: 100, payment: "cash", date: todayIso })];
+          invoices = [makeInvoice({ id: 1, items: [makeItem({ name: "A", num: 1, price: 100, subtotal: 100 })], subtotal: 100, total: 100, payment: "cash", date: todayIso })];
           returns = [
-            { id: 1, saleId: 1, productName: "A", qty: 1, amount: 100, wasCredit: false, originalSaleDate: todayIso, date: todayIso },
-            { id: 2, saleId: 2, productName: "B", qty: 1, amount: 25, wasCredit: false, originalSaleDate: yesterday.toISOString(), date: todayIso }
+            { id: 1, invoiceId: 1, itemName: "A", qty: 1, amount: 100, wasCredit: false, originalSaleDate: todayIso, date: todayIso },
+            { id: 2, invoiceId: 2, itemName: "B", qty: 1, amount: 25, wasCredit: false, originalSaleDate: yesterday.toISOString(), date: todayIso }
           ];
           debts = [{ id: 1, amount: 30, paid: true, paidDate: todayIso, date: yesterday.toISOString() }];
           expenses = [{ id: 1, amount: 10, date: todayIso }];
@@ -795,6 +850,194 @@
           restoreLocalStorage(snap);
         }
         return "tests page exempt from PIN lock";
+      }
+    },
+    {
+      name: "multi-item invoice totals + per-item return",
+      run: function() {
+        let snap = snapshotLocalStorage();
+        try {
+          resetState();
+          let iso = new Date().toISOString();
+          totalProducts = [
+            { id: 1, name: "A", count: 1, cost: 4, retailPrice: 10, wholesalePrice: 8, barcode: "P0001" },
+            { id: 2, name: "B", count: 0, cost: 10, retailPrice: 30, wholesalePrice: 25, barcode: "P0002" }
+          ];
+          let items = [
+            makeItem({ name: "A", num: 2, cost: 4, price: 10, subtotal: 20 }),
+            makeItem({ name: "B", num: 1, cost: 10, price: 30, subtotal: 30 })
+          ];
+          let discount = calculateDiscount(50, "percent", 10);
+          assert(discount.discountAmount === 5 && discount.total === 45, "cart discount 10% of 50 -> 5 / 45");
+          let inv = makeInvoice({
+            id: 1, items: items, subtotal: 50, discountType: "percent", discountValue: 10,
+            discountAmount: discount.discountAmount, total: discount.total, payment: "credit",
+            customer: "Omar", customerId: 1, date: iso
+          });
+          invoices = [inv];
+          debts = [{ id: 1, invoiceId: 1, customerId: 1, customer: "Omar", amount: 45, date: iso, paid: false, paidDate: null }];
+          nextInvoiceId = 1; nextDebtId = 1; nextReturnId = 0;
+
+          assert(getInvoiceSubtotal(inv) === 50, "invoice subtotal sum items = 50");
+          assert(getInvoiceDiscount(inv) === 5, "invoice discount = 5");
+          assert(getInvoiceItemsQty(inv) === 3, "invoice total qty = 3");
+          assert(approx(getItemNetTotal(inv, inv.items[0]), 18), "A net share = 18, got " + getItemNetTotal(inv, inv.items[0]));
+          assert(approx(getItemNetTotal(inv, inv.items[1]), 27), "B net share = 27, got " + getItemNetTotal(inv, inv.items[1]));
+
+          // إرجاع كمية 1 من الصنف A
+          assert(returnItemById(1, 0, 1) === true, "partial return item A succeeds");
+          assert(inv.items.length === 2 && inv.items[0].num === 1, "A quantity reduced to 1");
+          assert(totalProducts[0].count === 2, "stock A +1");
+          assert(approx(inv.subtotal, 40), "invoice subtotal 40, got " + inv.subtotal);
+          assert(approx(inv.total, 36), "invoice total 36, got " + inv.total);
+          assert(approx(inv.discountAmount, 4), "discount 4, got " + inv.discountAmount);
+          assert(approx(returns[0].amount, 9), "A refund 9, got " + returns[0].amount);
+          assert(approx(debts[0].amount, 36), "debt reduced to 36, got " + debts[0].amount);
+
+          // إرجاع كمية 1 من الصنف B (الفهرس 1 بعد بقاء A)
+          assert(returnItemById(1, 1, 1) === true, "return item B succeeds");
+          assert(inv.items.length === 1 && inv.items[0].name === "A", "B fully removed from invoice");
+          assert(totalProducts[1].count === 1, "stock B +1");
+          assert(approx(inv.subtotal, 10), "invoice subtotal 10, got " + inv.subtotal);
+          assert(approx(inv.total, 9), "invoice total 9, got " + inv.total);
+          assert(approx(returns[1].amount, 27), "B refund 27, got " + returns[1].amount);
+
+          // إرجاع كمية 1 من A بالكامل ثم حذف الفاتورة
+          assert(returnItemById(1, 0, 1) === true, "full A return succeeds");
+          assert(invoices.length === 0, "empty invoice removed from list");
+          assert(totalProducts[0].count === 3 && totalProducts[1].count === 1, "all stock restored");
+          assert(debts.length === 0, "credit debt removed on full return");
+          assert(returns.length === 3 && approx(returns[2].amount, 9), "A final refund 9");
+        } finally {
+          restoreLocalStorage(snap);
+        }
+        return "50-10%=45; returns 9 + 27 + 9; debt removed";
+      }
+    },
+    {
+      name: "deleteInvoiceById (multi-item full return)",
+      run: function() {
+        let snap = snapshotLocalStorage();
+        try {
+          resetState();
+          totalProducts = [
+            { id: 1, name: "A", count: 0, cost: 4, retailPrice: 10, wholesalePrice: 8, barcode: "P0001" },
+            { id: 2, name: "B", count: 1, cost: 10, retailPrice: 30, wholesalePrice: 25, barcode: "P0002" }
+          ];
+          invoices = [makeInvoice({
+            id: 9,
+            items: [
+              makeItem({ name: "A", num: 2, cost: 4, price: 10, subtotal: 20 }),
+              makeItem({ name: "B", num: 2, cost: 10, price: 30, subtotal: 60 })
+            ],
+            subtotal: 80, total: 80, payment: "cash"
+          })];
+          nextInvoiceId = 9; nextReturnId = 0;
+          assert(deleteInvoiceById(9) === true, "multi-item invoice delete succeeds");
+          assert(invoices.length === 0, "invoice removed");
+          assert(returns.length === 2, "two return entries recorded (one per item)");
+          assert(returns[0].itemName === "A" && returns[1].itemName === "B", "return item names A then B");
+          assert(totalProducts[0].count === 2 && totalProducts[1].count === 3, "stock restored for both items");
+          let sum = getDaySummary(getTodayStr());
+          assert(approx(sum.returnsCash, 0), "same-day full multi return not double-counted");
+        } finally {
+          restoreLocalStorage(snap);
+        }
+        return "2 items returned, stock restored, 2 return rows";
+      }
+    },
+    {
+      name: "migration v3 -> v4 (products -> invoices, refs -> invoiceId)",
+      run: function() {
+        let snap = snapshotLocalStorage();
+        try {
+          resetState();
+          localStorage.clear();
+          localStorage.setItem("schema_version", "3");
+          localStorage.setItem("products", JSON.stringify([
+            { id: 3, name: "A", num: 2, cost: 4, price: 10, subtotal: 20, discountType: "fixed", discountValue: 2, discountAmount: 2, total: 18, type: "retail", payment: "credit", customer: "Ali", customerId: 7, date: "2026-01-01T10:00:00.000Z" },
+            { id: 5, name: "B", num: 1, cost: 5, total: 12, type: "wholesale", payment: "cash", date: "2026-01-02T10:00:00.000Z" }
+          ]));
+          localStorage.setItem("nextSaleId", "5");
+          localStorage.setItem("totalProducts", JSON.stringify([
+            { id: 1, name: "A", barcode: "P0001", count: 3, cost: 4, retailPrice: 10, wholesalePrice: 8 },
+            { id: 2, name: "B", barcode: "P0002", count: 4, cost: 5, retailPrice: 12, wholesalePrice: 10 }
+          ]));
+          localStorage.setItem("debts", JSON.stringify([
+            { id: 1, saleId: 3, customerId: 7, customer: "Ali", amount: 18, date: "2026-01-01T10:00:00.000Z", paid: false, paidDate: null }
+          ]));
+          localStorage.setItem("returns", JSON.stringify([
+            { id: 1, saleId: 3, productName: "A", qty: 1, amount: 9, wasCredit: true, originalSaleDate: "2026-01-01T10:00:00.000Z", date: "2026-01-03T10:00:00.000Z" }
+          ]));
+
+          loadAll();
+          assert(getSchemaVersion() === 4, "version upgraded 3 -> 4");
+          assert(invoices.length === 2, "2 products converted to 2 invoices");
+          assert(invoices[0].id === 3 && invoices[1].id === 5, "invoice ids preserved");
+          assert(invoices[0].items.length === 1 && invoices[0].items[0].name === "A", "invoice A has item A");
+          assert(approx(invoices[0].discountAmount, 2) && approx(invoices[0].total, 18), "discount/total preserved");
+          assert(invoices[0].payment === "credit" && invoices[0].customer === "Ali" && invoices[0].customerId === 7, "credit/customer preserved");
+          assert(invoices[1].items[0].price === 12 && invoices[1].items[0].subtotal === 12, "missing price derived 12");
+          assert(invoices[1].type === "wholesale" && invoices[1].items[0].type === "wholesale", "wholesale type preserved");
+          assert(debts[0].invoiceId === 3 && debts[0].saleId === undefined, "debt ref moved to invoiceId");
+          assert(returns[0].invoiceId === 3 && returns[0].saleId === undefined && returns[0].itemName === "A", "return ref moved and itemName added");
+          assert(nextInvoiceId === 5, "nextInvoiceId from nextSaleId, got " + nextInvoiceId);
+          assert(JSON.parse(localStorage.getItem("invoices")).length === 2, "invoices persisted");
+          assert(JSON.parse(localStorage.getItem("nextInvoiceId")) === 5, "nextInvoiceId persisted");
+          assert(localStorage.getItem("products") === null && localStorage.getItem("nextSaleId") === null, "legacy keys removed after successful migration");
+        } finally {
+          restoreLocalStorage(snap);
+        }
+        return "v3 products/debts/returns migrated to v4";
+      }
+    },
+    {
+      name: "migration v3 -> v4 keeps legacy keys when save fails",
+      run: function() {
+        let snap = snapshotLocalStorage();
+        let storage = localStorage;
+        let originalSet = storage.setItem;
+        try {
+          resetState();
+          localStorage.clear();
+          let legacyProductsRaw = JSON.stringify([{ id: 1, name: "Legacy", num: 2, total: 20, payment: "cash", date: new Date().toISOString() }]);
+          localStorage.setItem("schema_version", "3");
+          localStorage.setItem("products", legacyProductsRaw);
+          localStorage.setItem("nextSaleId", "1");
+          localStorage.setItem("totalProducts", JSON.stringify([{ id: 1, name: "Legacy", barcode: "P0001", count: 5, cost: 1, retailPrice: 2, wholesalePrice: 1 }]));
+
+          function failingSet(key, value) {
+            if (key === "invoices") {
+              let err = new Error("QuotaExceededError");
+              err.name = "QuotaExceededError";
+              throw err;
+            }
+            return originalSet.call(storage, key, value);
+          }
+          let patched = false;
+          try {
+            storage.setItem = failingSet;
+            patched = (storage.setItem === failingSet);
+          } catch (e) { patched = false; }
+          if (!patched) {
+            try { Object.defineProperty(storage, "setItem", { value: failingSet, configurable: true, writable: true }); patched = true; } catch (e) {}
+          }
+          assert(patched, "could mock setItem");
+          try {
+            loadAll();
+          } finally {
+            try { storage.setItem = originalSet; } catch (e) {}
+            try { if (storage.setItem !== originalSet) delete storage.setItem; } catch (e) {}
+          }
+          assert(getSchemaVersion() === 3, "schema_version remains 3 after failed save");
+          assert(localStorage.getItem("products") === legacyProductsRaw, "legacy products preserved after failed migration");
+          assert(localStorage.getItem("nextSaleId") === "1", "legacy nextSaleId preserved after failed migration");
+          assert(localStorage.getItem("invoices") === null, "no partial invoices written after rollback");
+        } finally {
+          try { storage.setItem = originalSet; } catch (e) {}
+          restoreLocalStorage(snap);
+        }
+        return "failed v4 save keeps products/nextSaleId and version 3";
       }
     },
     {

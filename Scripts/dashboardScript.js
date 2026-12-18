@@ -26,26 +26,17 @@ window.onDataReloaded = function() {
   if (weekBtn) updateFilteredChart('week', weekBtn);
 };
 
-function getSaleCost(sale) {
-  if (sale.cost !== undefined && sale.cost !== null && isFinite(Number(sale.cost))) {
-    return Number(sale.cost);
+function getItemCost(item) {
+  if (!item) return 0;
+  if (item.cost !== undefined && item.cost !== null && isFinite(Number(item.cost))) {
+    return Number(item.cost);
   }
-  return searchForCost(totalProducts, sale.name) || 0;
+  return searchForCost(totalProducts, item.name) || 0;
 }
 
-function getSalePrice(sale) {
-  if (sale.price !== undefined && sale.price !== null && isFinite(Number(sale.price))) {
-    return Number(sale.price);
-  }
-  let num = Number(sale.num) || 0;
-  let total = Number(sale.total) || 0;
-  return num > 0 ? (total / num) : 0;
-}
-
-function getSaleProfit(sale) {
-  let num = Number(sale.num) || 0;
-  let cost = getSaleCost(sale);
-  let profit = (Number(sale.total) || 0) - cost * num;
+function getItemProfit(invoice, item) {
+  let num = Number(item.num) || 0;
+  let profit = getItemNetTotal(invoice, item) - getItemCost(item) * num;
   return isFinite(profit) ? profit : 0;
 }
 
@@ -60,14 +51,16 @@ function renderKPIs() {
   let totalCost = 0;
   let currency = t("currency_" + getCurrencyCode());
 
-  for (let i = 0; i < products.length; i++) {
-    let sale = products[i];
-    let num = Number(sale.num) || 0;
-    let total = Number(sale.total) || 0;
-    let cost = getSaleCost(sale);
-
-    totalRevenue += total;
-    totalCost += (num * cost);
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv) continue;
+    totalRevenue += Number(inv.total) || 0;
+    if (Array.isArray(inv.items)) {
+      for (let j = 0; j < inv.items.length; j++) {
+        let item = inv.items[j];
+        totalCost += (Number(item.num) || 0) * getItemCost(item);
+      }
+    }
   }
 
   let grossProfit = totalRevenue - totalCost;
@@ -87,7 +80,7 @@ function renderKPIs() {
   setText("kpiExpenses", formatNumber(totalExpenses) + " " + currency);
   setText("kpiDebts", formatNumber(totalUnpaid) + " " + currency);
   setText("kpiInventory", formatNumber(inventoryValue) + " " + currency);
-  setText("kpiTransactions", products.length);
+  setText("kpiTransactions", invoices.length);
   setText("kpiProducts", totalProducts.length);
 
   let netEl = setText("kpiNetProfit", formatNumber(netProfit, { maximumFractionDigits: 1 }) + " " + currency);
@@ -110,12 +103,12 @@ function renderCharts() {
     last7Days[dateStr] = 0;
   }
 
-  for (let i = 0; i < products.length; i++) {
-    let sale = products[i];
-    if (sale.date) {
-      let dateStr = getLocalDateStr(sale.date);
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (inv && inv.date) {
+      let dateStr = getLocalDateStr(inv.date);
       if (last7Days[dateStr] !== undefined) {
-        last7Days[dateStr] += (Number(sale.total) || 0);
+        last7Days[dateStr] += (Number(inv.total) || 0);
       }
     }
   }
@@ -147,11 +140,16 @@ function renderCharts() {
   });
 
   const productCounts = {};
-  for (let i = 0; i < products.length; i++) {
-    let name = products[i].name;
-    let num = Number(products[i].num) || 0;
-    if (!productCounts[name]) productCounts[name] = 0;
-    productCounts[name] += num;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) {
+      let item = inv.items[j];
+      let name = item.name;
+      let num = Number(item.num) || 0;
+      if (!productCounts[name]) productCounts[name] = 0;
+      productCounts[name] += num;
+    }
   }
 
   let sorted = Object.keys(productCounts).map(function(name) {
@@ -194,26 +192,31 @@ function updateFilteredChart(period, btnElement) {
   let startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let filtered = [];
 
-  for (let i = 0; i < products.length; i++) {
-    let sale = products[i];
-    if (!sale.date) continue;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !inv.date) continue;
 
-    let saleDate = new Date(sale.date);
-    if (isNaN(saleDate.getTime()) || saleDate > now) continue;
-    let diffMs = now - saleDate;
+    let invDate = new Date(inv.date);
+    if (isNaN(invDate.getTime()) || invDate > now) continue;
+    let diffMs = now - invDate;
 
-    if (period === 'day' && saleDate >= startOfToday) filtered.push(sale);
-    if (period === 'week' && diffMs <= 7 * dayMs) filtered.push(sale);
-    if (period === 'month' && diffMs <= 30 * dayMs) filtered.push(sale);
-    if (period === 'year' && diffMs <= 365 * dayMs) filtered.push(sale);
+    if (period === 'day' && invDate >= startOfToday) filtered.push(inv);
+    if (period === 'week' && diffMs <= 7 * dayMs) filtered.push(inv);
+    if (period === 'month' && diffMs <= 30 * dayMs) filtered.push(inv);
+    if (period === 'year' && diffMs <= 365 * dayMs) filtered.push(inv);
   }
 
   let productSales = {};
   for (let i = 0; i < filtered.length; i++) {
-    let name = filtered[i].name;
-    let num = Number(filtered[i].num) || 0;
-    if (!productSales[name]) productSales[name] = 0;
-    productSales[name] += num;
+    let inv = filtered[i];
+    if (!Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) {
+      let item = inv.items[j];
+      let name = item.name;
+      let num = Number(item.num) || 0;
+      if (!productSales[name]) productSales[name] = 0;
+      productSales[name] += num;
+    }
   }
 
   let sorted = Object.keys(productSales).map(function(name) {
@@ -253,12 +256,16 @@ function renderFeasibility() {
   let totalProfit = 0;
   let currency = t("currency_" + getCurrencyCode());
 
-  for (let i = 0; i < products.length; i++) {
-    let sale = products[i];
-    let profit = getSaleProfit(sale);
-    if (!productProfits[sale.name]) productProfits[sale.name] = 0;
-    productProfits[sale.name] += profit;
-    totalProfit += profit;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) {
+      let item = inv.items[j];
+      let profit = getItemProfit(inv, item);
+      if (!productProfits[item.name]) productProfits[item.name] = 0;
+      productProfits[item.name] += profit;
+      totalProfit += profit;
+    }
   }
 
   let sortedProfits = Object.keys(productProfits).map(function(name) {
@@ -339,7 +346,11 @@ function renderInsights() {
 
   const deadStockList = document.getElementById("deadStockList");
   let soldNames = {};
-  for (let i = 0; i < products.length; i++) soldNames[products[i].name] = true;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) soldNames[inv.items[j].name] = true;
+  }
 
   let deadHtml = "";
   let deadCount = 0;
@@ -362,18 +373,24 @@ function renderInsights() {
   }
 
   const recentSalesList = document.getElementById("recentSalesList");
-  let recent = products.slice(-5).reverse();
+  let recent = invoices.slice(-5).reverse();
 
   if (recent.length === 0) {
     recentSalesList.innerHTML = '<li><span class="name">' + escapePrint(t("insights_no_ops")) + '</span></li>';
   } else {
     let recentHtml = "";
     for (let i = 0; i < recent.length; i++) {
-      let s = recent[i];
+      let inv = recent[i];
+      let names = [];
+      if (Array.isArray(inv.items)) {
+        for (let j = 0; j < inv.items.length; j++) {
+          names.push(inv.items[j].name + " (x" + inv.items[j].num + ")");
+        }
+      }
       recentHtml +=
         '<li>' +
-          '<span class="name">' + escapePrint(s.name) + ' <span style="color:var(--text-muted); font-size:12px;">(x' + escapePrint(s.num) + ')</span></span>' +
-          '<span class="val">' + formatNumber(s.total) + ' ' + escapePrint(t("currency_" + getCurrencyCode())) + '</span>' +
+          '<span class="name">' + escapePrint(names.join("، ")) + '</span>' +
+          '<span class="val">' + formatNumber(inv.total) + ' ' + escapePrint(t("currency_" + getCurrencyCode())) + '</span>' +
         '</li>';
     }
     recentSalesList.innerHTML = recentHtml;
@@ -388,13 +405,18 @@ function printDashboardReport() {
   let totalDiscounts = 0;
   let currency = t("currency_" + getCurrencyCode());
 
-  for (let i = 0; i < products.length; i++) {
-    let sale = products[i];
-    let num = Number(sale.num) || 0;
-    totalRevenue += Number(sale.total) || 0;
-    totalCost += (num * getSaleCost(sale));
-    totalItems += num;
-    totalDiscounts += getSaleDiscount(sale);
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv) continue;
+    totalRevenue += Number(inv.total) || 0;
+    totalDiscounts += getInvoiceDiscount(inv);
+    if (!Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) {
+      let item = inv.items[j];
+      let num = Number(item.num) || 0;
+      totalCost += num * getItemCost(item);
+      totalItems += num;
+    }
   }
 
   let totalExpenses = getTotalExpenses() || 0;
@@ -408,10 +430,14 @@ function printDashboardReport() {
   }
 
   let productCounts = {};
-  for (let i = 0; i < products.length; i++) {
-    let name = products[i].name;
-    if (!productCounts[name]) productCounts[name] = 0;
-    productCounts[name] += Number(products[i].num) || 0;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv || !Array.isArray(inv.items)) continue;
+    for (let j = 0; j < inv.items.length; j++) {
+      let item = inv.items[j];
+      if (!productCounts[item.name]) productCounts[item.name] = 0;
+      productCounts[item.name] += Number(item.num) || 0;
+    }
   }
   let sorted = Object.keys(productCounts).map(function(n) { return [n, productCounts[n]]; });
   sorted.sort(function(a, b) { return b[1] - a[1]; });
@@ -442,7 +468,7 @@ function printDashboardReport() {
       '<div class="rep-kpi"><span>' + escapePrint(t("kpi_inventory")) + '</span><strong>' + formatNumber(inventoryValue) + ' ' + escapePrint(currency) + '</strong></div>' +
       '<div class="rep-kpi"><span>' + escapePrint(t("saleslog_summary_discounts")) + '</span><strong>' + formatNumber(totalDiscounts) + ' ' + escapePrint(currency) + '</strong></div>' +
       '<div class="rep-kpi"><span>' + t("rep_total_items") + '</span><strong>' + totalItems + '</strong></div>' +
-      '<div class="rep-kpi"><span>' + t("kpi_transactions") + '</span><strong>' + products.length + '</strong></div>' +
+      '<div class="rep-kpi"><span>' + t("kpi_transactions") + '</span><strong>' + invoices.length + '</strong></div>' +
     '</div>' +
 
     '<h2>' + t("rep_top5_title") + '</h2>' +
