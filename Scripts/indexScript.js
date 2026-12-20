@@ -285,6 +285,15 @@ function buildInvoiceCard(invoice) {
       })) + '</span>';
   }
 
+  // المرتجع بيتخصم من الكارت، لكن الفاتورة نفسها بتفضل زي ما اتطبع
+  let returnsTotal = getInvoiceReturnsTotal(invoice.id);
+  let returnsHtml = "";
+  if (returnsTotal > 0) {
+    let returnLabel = invoice.payment === "credit" ? t("z_returns_credit") : t("z_returns_cash");
+    returnsHtml = '<span style="color:var(--warning);">' + escapePrint(returnLabel) + ': -' + returnsTotal.toFixed(2) + ' ' + escapePrint(currency) + '</span>';
+  }
+  let netTotal = getInvoiceNetTotal(invoice);
+
   let itemsHtml = "";
   if (Array.isArray(invoice.items)) {
     for (let i = 0; i < invoice.items.length; i++) {
@@ -307,7 +316,8 @@ function buildInvoiceCard(invoice) {
         '<div class="product-meta" style="flex-wrap:wrap;">' +
           '<span class="invoice-date">' + escapePrint(formatDateTimeShort(invoice.date)) + '</span>' +
           discountHtml +
-          '<span>' + escapePrint(t("sale_card_total")) + ' <span class="productCost">' + escapePrint((Number(invoice.total) || 0).toFixed(2)) + ' ' + escapePrint(currency) + '</span></span>' +
+          returnsHtml +
+          '<span>' + escapePrint(t("sale_card_total")) + ' <span class="productCost">' + escapePrint(netTotal.toFixed(2)) + ' ' + escapePrint(currency) + '</span></span>' +
         '</div>' +
       '</div>' +
       '<div class="product-actions">' +
@@ -422,6 +432,7 @@ function buy() {
       customerId: customer.id,
       customer: customer.name,
       amount: invoice.total,
+      payments: [],
       date: invoice.date,
       paid: false,
       paidDate: null

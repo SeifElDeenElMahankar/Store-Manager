@@ -34,6 +34,18 @@ function scheduleInventorySave() {
   }, 500);
 }
 
+// لو التاب اتخفي أو الصفحة اتقفلت قبل ما الـ500ms تخلص، بنحفظ فوراً بدل ما التعديل يضيع
+function flushInventorySaveIfPending() {
+  if (!inventorySaveTimer) return;
+  flushInventorySave();
+}
+
+window.addEventListener("pagehide", flushInventorySaveIfPending);
+window.addEventListener("beforeunload", flushInventorySaveIfPending);
+document.addEventListener("visibilitychange", function() {
+  if (document.visibilityState === "hidden") flushInventorySaveIfPending();
+});
+
 function hasOtherProductWithName(name, exceptIndex) {
   let target = String(name || "").trim().toLowerCase();
   if (!target) return false;
@@ -101,9 +113,9 @@ function loadTotalProducts() {
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td><input class="cell-input" data-index="' + i + '" data-field="name" value="' + escapeAttr(p.name) + '" placeholder="' + escapeAttr(t("inventory_product_name_ph")) + '"></td>' +
         '<td><input type="number" class="cell-input num-cell" data-index="' + i + '" data-field="count" value="' + (Number(p.count) || 0) + '" placeholder="0"></td>' +
-        '<td><input type="number" class="cell-input num-cell" data-index="' + i + '" data-field="cost" value="' + (Number(p.cost) || 0) + '" placeholder="0"></td>' +
-        '<td><input type="number" class="cell-input num-cell" data-index="' + i + '" data-field="retailPrice" value="' + (Number(p.retailPrice) || 0) + '" placeholder="0"></td>' +
-        '<td><input type="number" class="cell-input num-cell" data-index="' + i + '" data-field="wholesalePrice" value="' + (Number(p.wholesalePrice) || 0) + '" placeholder="0"></td>' +
+        '<td><input type="number" class="cell-input num-cell" data-index="' + i + '" data-field="cost" value="' + round2(p.cost) + '" placeholder="0"></td>' +
+        '<td><input type="number" class="cell-input num-cell" data-index="' + i + '" data-field="retailPrice" value="' + round2(p.retailPrice) + '" placeholder="0"></td>' +
+        '<td><input type="number" class="cell-input num-cell" data-index="' + i + '" data-field="wholesalePrice" value="' + round2(p.wholesalePrice) + '" placeholder="0"></td>' +
         '<td><button class="barcode-row-btn" data-index="' + i + '" title="' + escapeAttr(t("barcode_btn")) + '">' + escapePrint(t("barcode_btn")) + '</button></td>' +
         '<td><button class="delete-row-btn" data-index="' + i + '" title="' + escapeAttr(t("btn_delete")) + '">✕</button></td>' +
       '</tr>';
@@ -127,30 +139,26 @@ document.getElementById("productsBody").addEventListener("input", function(e) {
   if (!product) return;
 
   if (field === "name") {
+    // أثناء الكتابة بنعلّم بس إن الاسم غلط، التغيير الفعلي عند change/blur
     let val = input.value.trim();
     if (!val || hasOtherProductWithName(val, idx)) {
       input.classList.add("invalid");
       return;
     }
     input.classList.remove("invalid");
-    if (product.name !== val) {
-      let oldName = product.name;
-      product.name = val;
-      renameProductReferences(oldName, val);
-      scheduleInventorySave();
-    }
-  } else {
-    let raw = input.value.trim();
-    let n = Number(raw);
-    if (raw === "" || !Number.isFinite(n) || n < 0) {
-      input.classList.add("invalid");
-      return;
-    }
-    input.classList.remove("invalid");
-    if (product[field] !== n) {
-      product[field] = n;
-      scheduleInventorySave();
-    }
+    return;
+  }
+
+  let raw = input.value.trim();
+  let n = Number(raw);
+  if (raw === "" || !Number.isFinite(n) || n < 0) {
+    input.classList.add("invalid");
+    return;
+  }
+  input.classList.remove("invalid");
+  if (product[field] !== n) {
+    product[field] = n;
+    scheduleInventorySave();
   }
 });
 
@@ -169,10 +177,30 @@ document.getElementById("productsBody").addEventListener("change", function(e) {
     return;
   }
 
+  // تغيير الاسم بيتم مرة واحدة هنا، مش مع كل حرف — عشان الفواتير القديمة ماتتعدلش كل ضغطة
+  if (field === "name") {
+    let newName = input.value.trim();
+    if (!newName || hasOtherProductWithName(newName, idx)) {
+      input.value = String(product.name || "");
+      input.setAttribute("data-original", input.value);
+      return;
+    }
+    let oldName = product.name;
+    input.value = newName;
+    if (oldName === newName) {
+      input.setAttribute("data-original", input.value);
+      return;
+    }
+    // الاسم بيتغير على المنتج بس — الفواتير والمرتجعات القديمة بتفضل زي ما هي
+    product.name = newName;
+    input.setAttribute("data-original", input.value);
+    if (!flushInventorySave()) return;
+    addAudit("product_edit", t("audit_d_product_edit", { name: product.name }));
+    return;
+  }
+
   let original = input.hasAttribute("data-original") ? input.getAttribute("data-original") : "";
-  let changed = field === "name"
-    ? original.trim() !== String(product.name || "")
-    : original !== input.value;
+  let changed = original !== input.value;
   if (!changed) return;
 
   input.setAttribute("data-original", input.value);

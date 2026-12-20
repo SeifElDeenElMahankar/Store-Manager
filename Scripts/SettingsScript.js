@@ -190,6 +190,8 @@ document.getElementById("exportBtn").addEventListener("click", function() {
   let backupData = {};
   for (let i = 0; i < localStorage.length; i++) {
     let key = localStorage.key(i);
+    // الـPIN مش بيتصدّر في النسخة الاحتياطية
+    if (key === "pin") continue;
     backupData[key] = localStorage.getItem(key);
   }
   let dataStr = JSON.stringify(backupData, null, 2);
@@ -312,8 +314,29 @@ document.getElementById("resetBtn").addEventListener("click", function() {
   showConfirm(t("settings_reset_confirm"), function() {
     localStorage.clear();
     sessionStorage.removeItem("pinUnlocked");
+
+    // بنفضّي البيانات من الذاكرة كمان، وإلا saveAll هترجّع المنتجات التجريبية تاني
+    invoices = [];
+    nextInvoiceId = 0;
+    expenses = [];
+    nextExpenseId = 0;
+    debts = [];
+    nextDebtId = 0;
+    purchases = [];
+    nextPurchaseId = 0;
+    returns = [];
+    nextReturnId = 0;
+    closings = [];
+    nextClosingId = 0;
+    customers = [];
+    nextCustomerId = 0;
+    totalProducts = [];
+    nextProductId = 0;
     auditLog = [];
     nextAuditId = 0;
+
+    // بنحفظ الحالة الفاضية عشان المحل يبدأ فاضي مش بالمنتجات التجريبية
+    saveAll();
     addAudit("settings_change", t("audit_d_settings_change", { detail: t("settings_reset") }));
     showToast(t("settings_reset_done"), "success");
     setTimeout(function() { window.location.reload(); }, 600);

@@ -36,7 +36,13 @@ function getItemCost(item) {
 
 function getItemProfit(invoice, item) {
   let num = Number(item.num) || 0;
-  let profit = getItemNetTotal(invoice, item) - getItemCost(item) * num;
+  if (num <= 0) return 0;
+  let idx = Array.isArray(invoice.items) ? invoice.items.indexOf(item) : -1;
+  // الأرباح بتتحسب على الكميات اللي فضلت مع العميل، المرتجع رجع للمخزن
+  let remaining = idx >= 0 ? getInvoiceItemRemainingQty(invoice, idx) : num;
+  if (remaining <= 0) return 0;
+  let unitNet = getItemNetTotal(invoice, item) / num;
+  let profit = (unitNet - getItemCost(item)) * remaining;
   return isFinite(profit) ? profit : 0;
 }
 
@@ -47,27 +53,12 @@ function setText(id, value) {
 }
 
 function renderKPIs() {
-  let totalRevenue = 0;
-  let totalCost = 0;
-  let currency = t("currency_" + getCurrencyCode());
-
-  for (let i = 0; i < invoices.length; i++) {
-    let inv = invoices[i];
-    if (!inv) continue;
-    totalRevenue += Number(inv.total) || 0;
-    if (Array.isArray(inv.items)) {
-      for (let j = 0; j < inv.items.length; j++) {
-        let item = inv.items[j];
-        totalCost += (Number(item.num) || 0) * getItemCost(item);
-      }
-    }
-  }
-
-  let grossProfit = totalRevenue - totalCost;
+  let totalRevenue = getNetRevenue();
   let totalExpenses = getTotalExpenses() || 0;
-  let netProfit = grossProfit - totalExpenses;
+  let netProfit = getNetProfit();
   let totalUnpaid = getUnpaidDebts() || 0;
-  let cashInHand = totalRevenue - totalUnpaid - totalExpenses;
+  let cashInHand = getCashInHand();
+  let currency = t("currency_" + getCurrencyCode());
 
   let inventoryValue = 0;
   for (let i = 0; i < totalProducts.length; i++) {
@@ -110,6 +101,17 @@ function renderCharts() {
       if (last7Days[dateStr] !== undefined) {
         last7Days[dateStr] += (Number(inv.total) || 0);
       }
+    }
+  }
+
+  // المرتجعات بتتخصم في يومها عشان الرسم يطلع صافي
+  for (let i = 0; i < returns.length; i++) {
+    let r = returns[i];
+    if (!r || !r.date) continue;
+    if (isReturnBakedIntoInvoice(r)) continue;
+    let dateStr = getLocalDateStr(r.date);
+    if (last7Days[dateStr] !== undefined) {
+      last7Days[dateStr] -= Number(r.amount) || 0;
     }
   }
 
@@ -399,8 +401,7 @@ function renderInsights() {
 
 // ===== Print Dashboard Report =====
 function printDashboardReport() {
-  let totalRevenue = 0;
-  let totalCost = 0;
+  let totalRevenue = getNetRevenue();
   let totalItems = 0;
   let totalDiscounts = 0;
   let currency = t("currency_" + getCurrencyCode());
@@ -408,21 +409,18 @@ function printDashboardReport() {
   for (let i = 0; i < invoices.length; i++) {
     let inv = invoices[i];
     if (!inv) continue;
-    totalRevenue += Number(inv.total) || 0;
     totalDiscounts += getInvoiceDiscount(inv);
     if (!Array.isArray(inv.items)) continue;
     for (let j = 0; j < inv.items.length; j++) {
-      let item = inv.items[j];
-      let num = Number(item.num) || 0;
-      totalCost += num * getItemCost(item);
-      totalItems += num;
+      // الوحدات اللي فضلت مع العميل (بعد المرتجعات)
+      totalItems += getInvoiceItemRemainingQty(inv, j);
     }
   }
 
   let totalExpenses = getTotalExpenses() || 0;
-  let netProfit = (totalRevenue - totalCost) - totalExpenses;
+  let netProfit = getNetProfit();
   let unpaid = getUnpaidDebts() || 0;
-  let cashInHand = totalRevenue - unpaid - totalExpenses;
+  let cashInHand = getCashInHand();
 
   let inventoryValue = 0;
   for (let i = 0; i < totalProducts.length; i++) {

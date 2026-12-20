@@ -187,17 +187,21 @@
 
         let ok = returnItemById(1, 0, 3);
         assert(ok === true, "full return should succeed");
-        assert(invoices.length === 0, "invoice should be removed");
+        // الفاتورة ثابتة: بتفضل كما اتطبع، وصافيها هو اللي بيبقى صفر
+        assert(invoices.length === 1, "invoice stays (immutable), got " + invoices.length);
+        assert(invoices[0].total === 30, "printed total untouched, got " + invoices[0].total);
+        assert(getInvoiceNetTotal(invoices[0]) === 0, "net total 0, got " + getInvoiceNetTotal(invoices[0]));
         assert(totalProducts[0].count === 10, "stock restored fully, got " + totalProducts[0].count);
         assert(debts.length === 0, "linked credit debt removed");
         assert(returns.length === 1 && returns[0].qty === 3, "return record qty 3");
         assert(returns[0].amount === 30 && returns[0].wasCredit === true, "return amount/credit flag");
         assert(returns[0].invoiceId === 1 && returns[0].itemName === "Test Product", "return invoiceId/itemName");
+        assert(returns[0].itemIndex === 0, "return itemIndex stored");
         assert(nextReturnId === 1, "nextReturnId incremented");
 
         assert(returnItemById(999, 0, 1) === false, "unknown invoice fails");
-        assert(returnItemById(1, 0, 1) === false, "removed invoice fails");
-        return "invoice removed, stock=10, debt removed";
+        assert(returnItemById(1, 0, 1) === false, "already fully returned fails");
+        return "invoice kept with net 0, stock=10, debt removed";
       }
     },
     {
@@ -217,17 +221,18 @@
         let ok = returnItemById(1, 0, 2);
         assert(ok === true, "partial return should succeed");
         let inv = invoices[0];
-        assert(inv.items[0].num === 3, "num should be 3, got " + inv.items[0].num);
-        assert(approx(inv.total, 24), "total proportional (40/5)*3=24, got " + inv.total);
-        assert(approx(inv.subtotal, 30), "subtotal=30, got " + inv.subtotal);
-        assert(approx(inv.discountAmount, 6), "discount=6, got " + inv.discountAmount);
+        assert(inv.items[0].num === 5, "invoice quantity untouched, got " + inv.items[0].num);
+        assert(approx(inv.total, 40), "printed total untouched (40), got " + inv.total);
+        assert(approx(inv.subtotal, 50), "subtotal untouched (50), got " + inv.subtotal);
+        assert(approx(inv.discountAmount, 10), "discount untouched (10), got " + inv.discountAmount);
         assert(totalProducts[0].count === 7, "stock increased by 2, got " + totalProducts[0].count);
         assert(debts.length === 1 && approx(debts[0].amount, 24), "debt updated to 24, got " + debts[0].amount);
         assert(returns.length === 1 && approx(returns[0].amount, 16), "refund amount 16, got " + returns[0].amount);
+        assert(approx(getInvoiceNetTotal(inv), 24), "net = 40-16 = 24, got " + getInvoiceNetTotal(inv));
 
         assert(returnItemById(1, 0, 0) === false, "qty 0 rejected");
-        assert(returnItemById(1, 0, 99) === false, "qty > num rejected");
-        return "num=3, total=24, subtotal=30, discount=6";
+        assert(returnItemById(1, 0, 99) === false, "qty > remaining rejected");
+        return "invoice untouched, net=24, debt=24, refund=16";
       }
     },
     {
@@ -244,15 +249,15 @@
 
         assert(returnItemById(7, 0, 1) === true, "legacy partial return succeeds");
         let inv = invoices[0];
-        assert(inv.items[0].num === 3, "legacy num=3");
-        assert(approx(inv.total, 30), "legacy total proportional 30, got " + inv.total);
-        assert(approx(inv.items[0].subtotal, 30), "legacy item subtotal derived 30, got " + inv.items[0].subtotal);
-        assert(returns[0].amount === 10, "legacy refund 10");
-        return "legacy total=30, refund=10";
+        assert(inv.items[0].num === 4, "legacy invoice quantity untouched, got " + inv.items[0].num);
+        assert(approx(inv.total, 40), "legacy printed total untouched, got " + inv.total);
+        assert(returns[0].amount === 10, "legacy refund 10, got " + returns[0].amount);
+        assert(approx(getInvoiceNetTotal(inv), 30), "legacy net 30, got " + getInvoiceNetTotal(inv));
+        return "legacy net=30, refund=10";
       }
     },
     {
-      name: "deleteInvoiceById records full return",
+      name: "deleteInvoiceById erases invoice and restores stock",
       run: function() {
         resetState();
         totalProducts.push({ name: "Test Product", count: 2, cost: 5, retailPrice: 10, wholesalePrice: 8 });
@@ -263,17 +268,17 @@
         assert(deleteInvoiceById(5) === true, "cash invoice delete succeeds");
         assert(invoices.length === 1 && invoices[0].id === 6, "cash invoice removed, credit remains");
         assert(totalProducts[0].count === 4, "stock restored by 2, got " + totalProducts[0].count);
-        assert(returns.length === 1, "full return recorded");
-        assert(returns[0].qty === 2 && approx(returns[0].amount, 20) && returns[0].wasCredit === false, "return fields");
+        // الحذف إزالة كاملة: مفيش مرتجع وهمي بيتسجل، فالكاش مابيتأثرش
+        assert(returns.length === 0, "no phantom return recorded, got " + returns.length);
         let summary = getDaySummary(getTodayStr());
-        assert(approx(summary.returnsCash, 0), "same-day full return not double-counted in Z, got " + summary.returnsCash);
+        assert(approx(summary.returnsCash, 0), "Z-report cash unaffected, got " + summary.returnsCash);
 
         assert(deleteInvoiceById(6) === true, "credit invoice delete succeeds");
         assert(invoices.length === 0, "credit invoice removed");
         assert(debts.length === 0, "linked debt removed");
-        assert(returns.length === 2 && approx(returns[1].amount, 30), "credit return recorded");
+        assert(returns.length === 0, "still no return rows");
         assert(deleteInvoiceById(999) === false, "unknown invoice returns false");
-        return "delete logs full return, same-day Z not double-counted";
+        return "delete erases invoice, stock restored, no cash movement";
       }
     },
     {
@@ -650,7 +655,10 @@
       run: function() {
         assert(csvEscape("=1+2") === "'=1+2", "= prefixed");
         assert(csvEscape("+cmd") === "'+cmd", "+ prefixed");
-        assert(csvEscape("-1") === "'-1", "- prefixed");
+        // الأرقام السالبة بتفضل رقم عشان إكسل يجمعها، وأي حاجة تانية بتتحمي زي الأول
+        assert(csvEscape("-1") === "-1", "-number stays numeric, got " + csvEscape("-1"));
+        assert(csvEscape("-21.25") === "-21.25", "-decimal stays numeric");
+        assert(csvEscape("-1+2") === "'-1+2", "- formula payload still prefixed");
         assert(csvEscape("@SUM(A1)") === "'@SUM(A1)", "@ prefixed");
         assert(csvEscape("\tfoo") === "'\tfoo", "tab prefixed");
         assert(csvEscape("safe") === "safe", "safe text unchanged");
@@ -772,11 +780,11 @@
           debts = [{ id: 1, invoiceId: 7, customerId: 3, customer: "Ali", amount: 20, date: iso, paid: true, paidDate: iso }];
           nextProductId = 1; nextInvoiceId = 7; nextReturnId = 0; nextDebtId = 1;
           assert(returnItemById(7, 0, 2) === true, "full return succeeds");
-          assert(invoices.length === 0, "invoice removed after full return");
+          assert(invoices.length === 1 && getInvoiceNetTotal(invoices[0]) === 0, "invoice kept with net 0");
           assert(totalProducts[0].count === 4, "stock restored to 4");
           assert(returns.length === 1 && returns[0].amount === 20 && returns[0].wasCredit === true, "full return logged");
           assert(returns[0].itemName === "P" && returns[0].invoiceId === 7, "full return itemName/invoiceId");
-          assert(debts.length === 2, "paid debt kept + refund entry");
+          assert(debts.length === 2, "paid debt kept + refund entry, got " + debts.length);
           assert(debts[0].amount === 20 && debts[0].paid === true, "original paid debt untouched");
           assert(debts[1].amount === -20 && debts[1].refund === true && debts[1].paid === true, "negative refund entry created");
           assert(debts[1].invoiceId === 7, "refund entry linked to invoiceId");
@@ -792,15 +800,15 @@
           nextProductId = 1; nextInvoiceId = 8; nextReturnId = 0; nextDebtId = 1;
           assert(returnItemById(8, 0, 1) === true, "partial return succeeds");
           let inv = invoices[0];
-          assert(invoices.length === 1 && inv.items[0].num === 2 && approx(inv.total, 20), "invoice decremented to qty 2 / total 20");
+          assert(inv.items[0].num === 3 && inv.total === 30, "invoice untouched (qty 3 / total 30)");
           assert(totalProducts[0].count === 2, "stock restored by 1");
-          assert(debts.length === 1 && approx(debts[0].amount, 20), "unpaid debt reduced to 20");
+          assert(debts.length === 1 && approx(debts[0].amount, 20), "unpaid debt reduced to 20, got " + debts[0].amount);
           assert(returns[0].itemName === "Q" && returns[0].invoiceId === 8, "partial return itemName/invoiceId");
           assert(lastReturnError === "", "no error flag");
         } finally {
           restoreLocalStorage(snap);
         }
-        return "paid credit refund + unpaid partial return OK";
+        return "ok";
       }
     },
     {
@@ -886,36 +894,28 @@
 
           // إرجاع كمية 1 من الصنف A
           assert(returnItemById(1, 0, 1) === true, "partial return item A succeeds");
-          assert(inv.items.length === 2 && inv.items[0].num === 1, "A quantity reduced to 1");
+          assert(inv.items.length === 2 && inv.items[0].num === 2, "invoice items untouched, got A qty " + inv.items[0].num);
           assert(totalProducts[0].count === 2, "stock A +1");
-          assert(approx(inv.subtotal, 40), "invoice subtotal 40, got " + inv.subtotal);
-          assert(approx(inv.total, 36), "invoice total 36, got " + inv.total);
-          assert(approx(inv.discountAmount, 4), "discount 4, got " + inv.discountAmount);
+          assert(approx(inv.subtotal, 50), "printed subtotal untouched, got " + inv.subtotal);
+          assert(approx(inv.total, 45), "printed total untouched, got " + inv.total);
           assert(approx(returns[0].amount, 9), "A refund 9, got " + returns[0].amount);
           assert(approx(debts[0].amount, 36), "debt reduced to 36, got " + debts[0].amount);
+          assert(approx(getInvoiceNetTotal(inv), 36), "net 36, got " + getInvoiceNetTotal(inv));
 
-          // إرجاع كمية 1 من الصنف B (الفهرس 1 بعد بقاء A)
+          // إرجاع كمية 1 من الصنف B
           assert(returnItemById(1, 1, 1) === true, "return item B succeeds");
-          assert(inv.items.length === 1 && inv.items[0].name === "A", "B fully removed from invoice");
+          assert(inv.items.length === 2 && inv.items[1].name === "B", "items stay in place");
           assert(totalProducts[1].count === 1, "stock B +1");
-          assert(approx(inv.subtotal, 10), "invoice subtotal 10, got " + inv.subtotal);
-          assert(approx(inv.total, 9), "invoice total 9, got " + inv.total);
-          assert(approx(returns[1].amount, 27), "B refund 27, got " + returns[1].amount);
-
-          // إرجاع كمية 1 من A بالكامل ثم حذف الفاتورة
-          assert(returnItemById(1, 0, 1) === true, "full A return succeeds");
-          assert(invoices.length === 0, "empty invoice removed from list");
-          assert(totalProducts[0].count === 3 && totalProducts[1].count === 1, "all stock restored");
-          assert(debts.length === 0, "credit debt removed on full return");
-          assert(returns.length === 3 && approx(returns[2].amount, 9), "A final refund 9");
+          assert(approx(getInvoiceNetTotal(inv), 9), "net after both returns = 9, got " + getInvoiceNetTotal(inv));
+          assert(approx(debts[0].amount, 9), "debt after both returns = 9, got " + debts[0].amount);
         } finally {
           restoreLocalStorage(snap);
         }
-        return "50-10%=45; returns 9 + 27 + 9; debt removed";
+        return "ok";
       }
     },
     {
-      name: "deleteInvoiceById (multi-item full return)",
+      name: "deleteInvoiceById (multi-item)",
       run: function() {
         let snap = snapshotLocalStorage();
         try {
@@ -935,15 +935,14 @@
           nextInvoiceId = 9; nextReturnId = 0;
           assert(deleteInvoiceById(9) === true, "multi-item invoice delete succeeds");
           assert(invoices.length === 0, "invoice removed");
-          assert(returns.length === 2, "two return entries recorded (one per item)");
-          assert(returns[0].itemName === "A" && returns[1].itemName === "B", "return item names A then B");
+          assert(returns.length === 0, "no phantom returns, got " + returns.length);
           assert(totalProducts[0].count === 2 && totalProducts[1].count === 3, "stock restored for both items");
           let sum = getDaySummary(getTodayStr());
-          assert(approx(sum.returnsCash, 0), "same-day full multi return not double-counted");
+          assert(approx(sum.returnsCash, 0), "Z-report cash unaffected");
         } finally {
           restoreLocalStorage(snap);
         }
-        return "2 items returned, stock restored, 2 return rows";
+        return "ok";
       }
     },
     {

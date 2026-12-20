@@ -44,6 +44,10 @@
         <option value="أخرى" data-i18n="expenses_cat_other">أخرى</option>
       </select>
       <input type="number" class="nameArea" id="expenseAmount" data-i18n-placeholder="expenses_amount_ph" placeholder="المبلغ (ج.م)">
+      <select class="nameArea" id="expensePayment">
+        <option value="cash" data-i18n="payment_label_cash">نقدي</option>
+        <option value="credit" data-i18n="payment_label_credit">آجل</option>
+      </select>
       <input type="text" class="nameArea" id="expenseNote" data-i18n-placeholder="expenses_note_ph" placeholder="ملاحظة (اختياري)">
       <button class="submitBtn" onclick="addExpenseUI()" data-i18n="expenses_add_btn">إضافة مصروف</button>
     </div>
@@ -64,6 +68,7 @@
             <th style="width: 50px; text-align: center;">#</th>
             <th data-i18n="expenses_th_category">التصنيف</th>
             <th style="width: 120px;" data-i18n="expenses_th_amount">المبلغ</th>
+            <th style="width: 90px;" data-i18n="expenses_th_payment">الدفع</th>
             <th style="width: 120px;" data-i18n="expenses_th_date">التاريخ</th>
             <th data-i18n="expenses_th_note">ملاحظة</th>
             <th style="width: 60px;" data-i18n="expenses_th_delete">حذف</th>

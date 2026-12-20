@@ -54,12 +54,14 @@ function renderExpenses() {
     let e = sorted[i];
     total += Number(e.amount) || 0;
     let dateStr = e.date ? formatDateShort(e.date) : "-";
+    let paymentLabel = isCreditExpense(e) ? t("payment_label_credit") : t("payment_label_cash");
 
     html +=
       '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td class="cell-text" style="font-weight: 600;">' + escapePrint(getExpenseCategoryLabel(e.category)) + '</td>' +
         '<td class="cell-text mono" style="color: var(--danger); font-weight: 600;">' + escapePrint(e.amount) + ' ' + escapePrint(currency) + '</td>' +
+        '<td class="cell-text" style="text-align:center;">' + escapePrint(paymentLabel) + '</td>' +
         '<td class="cell-text mono" style="color: var(--text-muted); font-size: 12px;">' + escapePrint(dateStr) + '</td>' +
         '<td class="cell-text" style="color: var(--text-muted);">' + escapePrint(e.note || "-") + '</td>' +
         '<td><button class="delete-row-btn" onclick="deleteExpense(' + Number(e.id) + ')">✕</button></td>' +
@@ -74,6 +76,8 @@ function addExpenseUI() {
   let category = String(document.getElementById("expenseCategory").value || "").trim();
   let amount = Number(document.getElementById("expenseAmount").value);
   let note = document.getElementById("expenseNote").value.trim();
+  let paymentEl = document.getElementById("expensePayment");
+  let payment = (paymentEl && paymentEl.value === "credit") ? "credit" : "cash";
 
   if (!Number.isFinite(amount) || amount <= 0) {
     showToast(t("expenses_amount_positive"), "error");
@@ -84,6 +88,7 @@ function addExpenseUI() {
     id: ++nextExpenseId,
     category: category,
     amount: amount,
+    payment: payment,
     note: note,
     date: new Date().toISOString()
   });
@@ -149,6 +154,7 @@ function exportExpensesCSV() {
       id: e.id,
       category: getExpenseCategoryLabel(e.category),
       amount: e.amount,
+      payment: isCreditExpense(e) ? t("payment_label_credit") : t("payment_label_cash"),
       date: formatDateShort(e.date),
       note: e.note || ""
     });
@@ -157,6 +163,7 @@ function exportExpensesCSV() {
     id: "#",
     category: t("expenses_th_category"),
     amount: t("expenses_th_amount"),
+    payment: t("expenses_th_payment"),
     date: t("expenses_th_date"),
     note: t("expenses_th_note")
   };

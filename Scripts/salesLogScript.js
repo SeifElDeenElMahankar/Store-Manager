@@ -2,6 +2,8 @@
 // salesLogScript.js - سجل المبيعات + الفلاتر + CSV + طباعة A4
 // ============================================
 
+let SALES_LOG_MAX_ROWS = 500;
+
 window.addEventListener("pageshow", function() {
   loadAll();
   fillSalesCustomerFilter();
@@ -123,10 +125,10 @@ function getSalesTotals(list) {
   let total = 0;
   let discounts = 0;
   for (let i = 0; i < list.length; i++) {
-    total += Number(list[i].total) || 0;
+    total += getInvoiceNetTotal(list[i]);
     discounts += getInvoiceDiscount(list[i]);
   }
-  return { count: count, total: total, discounts: discounts };
+  return { count: count, total: round2(total), discounts: round2(discounts) };
 }
 
 function buildInvoiceItemsCell(invoice) {
@@ -139,6 +141,17 @@ function buildInvoiceItemsCell(invoice) {
       '<div class="invoice-item-line" style="justify-content:flex-start; gap:6px;">' +
         '<span style="color:var(--text-main); font-weight:600;">' + escapePrint(item.name) + '</span>' +
         '<span>(' + escapePrint(item.num) + ' × ' + getItemPrice(item).toFixed(2) + ' = ' + getItemSubtotal(item).toFixed(2) + ' ' + escapePrint(currency) + ')</span>' +
+      '</div>';
+  }
+
+  // المرتجعات بتظهر في نفس السطر عشان الإجمالي يبقى مفهوم
+  let returnsTotal = getInvoiceReturnsTotal(invoice.id);
+  if (returnsTotal > 0) {
+    let returnLabel = invoice.payment === "credit" ? t("z_returns_credit") : t("z_returns_cash");
+    html +=
+      '<div class="invoice-item-line" style="justify-content:flex-start; gap:6px; color:var(--warning);">' +
+        '<span style="font-weight:600;">' + escapePrint(returnLabel) + '</span>' +
+        '<span>(-' + returnsTotal.toFixed(2) + ' ' + escapePrint(currency) + ')</span>' +
       '</div>';
   }
   return html || "-";
@@ -161,13 +174,16 @@ function renderSalesLog() {
     return;
   }
 
+  // بنرسم أول 500 صف بس عشان الصفحة ماتتقلش لو الفواتير كتير
+  let renderCount = list.length < SALES_LOG_MAX_ROWS ? list.length : SALES_LOG_MAX_ROWS;
   let html = "";
-  for (let i = 0; i < list.length; i++) {
+  for (let i = 0; i < renderCount; i++) {
     let inv = list[i];
     let subtotal = getInvoiceSubtotal(inv);
     let discount = getInvoiceDiscount(inv);
     let qty = getInvoiceItemsQty(inv);
     let priceText = (inv.items && inv.items.length === 1) ? getItemPrice(inv.items[0]).toFixed(2) : "-";
+    let netTotal = getInvoiceNetTotal(inv);
 
     html +=
       '<tr>' +
@@ -178,7 +194,7 @@ function renderSalesLog() {
         '<td class="cell-text mono" style="text-align:center;">' + escapePrint(priceText) + '</td>' +
         '<td class="cell-text mono" style="text-align:center;">' + subtotal.toFixed(2) + '</td>' +
         '<td class="cell-text mono" style="text-align:center; color:var(--warning);">' + discount.toFixed(2) + '</td>' +
-        '<td class="cell-text mono" style="text-align:center; font-weight:600; color:var(--success);">' + (Number(inv.total) || 0).toFixed(2) + '</td>' +
+        '<td class="cell-text mono" style="text-align:center; font-weight:600; color:var(--success);">' + netTotal.toFixed(2) + '</td>' +
         '<td class="cell-text" style="text-align:center;">' + escapePrint(getInvoiceTypeText(inv)) + '</td>' +
         '<td class="cell-text" style="text-align:center;">' + escapePrint(getInvoicePaymentText(inv)) + '</td>' +
         '<td class="cell-text">' + escapePrint(inv.customer || "-") + '</td>' +
@@ -189,6 +205,14 @@ function renderSalesLog() {
         '</td>' +
       '</tr>';
   }
+  // لو فيه صفوف مخفية، بنقول للمستخدم
+  if (list.length > renderCount) {
+    html +=
+      '<tr><td colspan="12" style="text-align:center; padding:12px; color:var(--text-muted); font-size:12px;">' +
+        escapePrint(t("saleslog_showing", { shown: renderCount, total: list.length })) +
+      '</td></tr>';
+  }
+
   tbody.innerHTML = html;
 }
 
@@ -227,13 +251,26 @@ function exportSalesCSV() {
     if (!Array.isArray(inv.items)) continue;
     let invSubtotal = getInvoiceSubtotal(inv);
     let invDiscount = getInvoiceDiscount(inv);
+
+    // توزيع الخصم على السطور، وآخر سطر بياخد الباقي عشان المجموع يساوي الخصم بالظبط
+    let discounts = [];
+    let allocated = 0;
+    for (let j = 0; j < inv.items.length; j++) {
+      let itemSubtotal = getItemSubtotal(inv.items[j]);
+      let share = invSubtotal > 0 ? round2(invDiscount * itemSubtotal / invSubtotal) : 0;
+      discounts.push(share);
+      allocated += share;
+    }
+    if (discounts.length > 0) {
+      let rest = round2(invDiscount - allocated);
+      discounts[discounts.length - 1] = round2(discounts[discounts.length - 1] + rest);
+    }
+
     for (let j = 0; j < inv.items.length; j++) {
       let item = inv.items[j];
       let itemSubtotal = getItemSubtotal(item);
-      let itemDiscount = invSubtotal > 0
-        ? Math.round(invDiscount * itemSubtotal / invSubtotal * 100) / 100
-        : 0;
-      let itemTotal = Math.round((itemSubtotal - itemDiscount) * 100) / 100;
+      let itemDiscount = discounts[j];
+      let itemTotal = round2(itemSubtotal - itemDiscount);
       rows.push({
         id: inv.id,
         date: formatDateTimeShort(inv.date),
@@ -243,6 +280,31 @@ function exportSalesCSV() {
         subtotal: itemSubtotal,
         discount: itemDiscount,
         total: itemTotal,
+        type: getInvoiceTypeText(inv),
+        payment: getInvoicePaymentText(inv),
+        customer: inv.customer || "",
+        currency: currency
+      });
+    }
+
+    // سطر المرتجع عشان مجموع السطور يساوي صافي الفاتورة
+    let returnsTotal = getInvoiceReturnsTotal(inv.id);
+    if (returnsTotal > 0) {
+      let returnList = getInvoiceReturns(inv.id);
+      let returnsQty = 0;
+      for (let j = 0; j < returnList.length; j++) {
+        if (isLegacyReturn(returnList[j])) continue;
+        returnsQty += Number(returnList[j].qty) || 0;
+      }
+      rows.push({
+        id: inv.id,
+        date: formatDateTimeShort(inv.date),
+        product: inv.payment === "credit" ? t("z_returns_credit") : t("z_returns_cash"),
+        qty: -returnsQty,
+        price: 0,
+        subtotal: -returnsTotal,
+        discount: 0,
+        total: -returnsTotal,
         type: getInvoiceTypeText(inv),
         payment: getInvoicePaymentText(inv),
         customer: inv.customer || "",
@@ -280,13 +342,25 @@ function printSalesReport() {
     if (!Array.isArray(inv.items)) continue;
     let invSubtotal = getInvoiceSubtotal(inv);
     let invDiscount = getInvoiceDiscount(inv);
+
+    let discounts = [];
+    let allocated = 0;
+    for (let j = 0; j < inv.items.length; j++) {
+      let itemSubtotal = getItemSubtotal(inv.items[j]);
+      let share = invSubtotal > 0 ? round2(invDiscount * itemSubtotal / invSubtotal) : 0;
+      discounts.push(share);
+      allocated += share;
+    }
+    if (discounts.length > 0) {
+      let rest = round2(invDiscount - allocated);
+      discounts[discounts.length - 1] = round2(discounts[discounts.length - 1] + rest);
+    }
+
     for (let j = 0; j < inv.items.length; j++) {
       let item = inv.items[j];
       let itemSubtotal = getItemSubtotal(item);
-      let itemDiscount = invSubtotal > 0
-        ? Math.round(invDiscount * itemSubtotal / invSubtotal * 100) / 100
-        : 0;
-      let itemTotal = Math.round((itemSubtotal - itemDiscount) * 100) / 100;
+      let itemDiscount = discounts[j];
+      let itemTotal = round2(itemSubtotal - itemDiscount);
       rowsHtml +=
         '<tr>' +
           '<td>' + escapePrint(inv.id) + '</td>' +
@@ -297,6 +371,29 @@ function printSalesReport() {
           '<td>' + itemSubtotal.toFixed(2) + '</td>' +
           '<td>' + itemDiscount.toFixed(2) + '</td>' +
           '<td>' + itemTotal.toFixed(2) + '</td>' +
+          '<td>' + escapePrint(getInvoiceTypeText(inv)) + '</td>' +
+          '<td>' + escapePrint(getInvoicePaymentText(inv)) + '</td>' +
+        '</tr>';
+    }
+
+    let returnsTotal = getInvoiceReturnsTotal(inv.id);
+    if (returnsTotal > 0) {
+      let returnList = getInvoiceReturns(inv.id);
+      let returnsQty = 0;
+      for (let j = 0; j < returnList.length; j++) {
+        if (isLegacyReturn(returnList[j])) continue;
+        returnsQty += Number(returnList[j].qty) || 0;
+      }
+      rowsHtml +=
+        '<tr>' +
+          '<td>' + escapePrint(inv.id) + '</td>' +
+          '<td>' + escapePrint(formatDateTimeShort(inv.date)) + '</td>' +
+          '<td>' + escapePrint(inv.payment === "credit" ? t("z_returns_credit") : t("z_returns_cash")) + '</td>' +
+          '<td>' + escapePrint(-returnsQty) + '</td>' +
+          '<td>0.00</td>' +
+          '<td>' + (-returnsTotal).toFixed(2) + '</td>' +
+          '<td>0.00</td>' +
+          '<td>' + (-returnsTotal).toFixed(2) + '</td>' +
           '<td>' + escapePrint(getInvoiceTypeText(inv)) + '</td>' +
           '<td>' + escapePrint(getInvoicePaymentText(inv)) + '</td>' +
         '</tr>';

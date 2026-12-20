@@ -5,7 +5,7 @@
 // التطبيق لا يعتمد على Service Worker في أي وظيفة أساسية.
 // ============================================
 
-const CACHE_NAME = "store-manager-v6";
+const CACHE_NAME = "store-manager-v7";
 
 const ASSETS = [
   "./",

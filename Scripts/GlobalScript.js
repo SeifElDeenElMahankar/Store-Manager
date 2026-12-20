@@ -19,10 +19,8 @@ let nextCustomerId = 0;
 let auditLog = [];
 let nextAuditId = 0;
 
-let totalProducts = [
-  { name: "بطاطس", count: 15, cost: 10, retailPrice: 15, wholesalePrice: 12 },
-  { name: "طماطم", count: 25, cost: 20, retailPrice: 30, wholesalePrice: 25 }
-];
+// محل جديد بيبدأ فاضي — مفيش منتجات تجريبية
+let totalProducts = [];
 let nextProductId = 0;
 
 // ===== Theme =====
@@ -224,11 +222,26 @@ function searchForCost(arr, Name) {
   return 0;
 }
 function searchForRetailPrice(arr, Name) {
-  for (let i = 0; i < arr.length; i++) if (arr[i].name === Name) return Number(arr[i].retailPrice) || Number(arr[i].cost) * 1.5;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i].name !== Name) continue;
+    let raw = arr[i].retailPrice;
+    // السعر صفر سعر حقيقي، مش قيمة ناقصة — بنستخدم السعر الافتراضي بس لو الحقل فاضي
+    if (raw === undefined || raw === null || raw === "") return round2((Number(arr[i].cost) || 0) * 1.5);
+    let value = Number(raw);
+    if (!isFinite(value)) return round2((Number(arr[i].cost) || 0) * 1.5);
+    return round2(value);
+  }
   return 0;
 }
 function searchForWholesalePrice(arr, Name) {
-  for (let i = 0; i < arr.length; i++) if (arr[i].name === Name) return Number(arr[i].wholesalePrice) || Number(arr[i].cost) * 1.2;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i].name !== Name) continue;
+    let raw = arr[i].wholesalePrice;
+    if (raw === undefined || raw === null || raw === "") return round2((Number(arr[i].cost) || 0) * 1.2);
+    let value = Number(raw);
+    if (!isFinite(value)) return round2((Number(arr[i].cost) || 0) * 1.2);
+    return round2(value);
+  }
   return 0;
 }
 function searchForCount(arr, Name) {
@@ -265,15 +278,32 @@ function sendAlert(id, message) {
 function getTotalExpenses() {
   let total = 0;
   for (let i = 0; i < expenses.length; i++) total += Number(expenses[i].amount) || 0;
-  return total;
+  return round2(total);
+}
+
+// مصروف آجل: مابيأثرش على الكاش، بس بيقلل الربح
+function isCreditExpense(expense) {
+  return !!(expense && expense.payment === "credit");
+}
+
+function getTotalCashExpenses() {
+  let total = 0;
+  for (let i = 0; i < expenses.length; i++) {
+    let e = expenses[i];
+    if (!e || isCreditExpense(e)) continue;
+    total += Number(e.amount) || 0;
+  }
+  return round2(total);
+}
+
+function getTotalCreditExpenses() {
+  return round2(getTotalExpenses() - getTotalCashExpenses());
 }
 
 function getUnpaidDebts() {
   let total = 0;
-  for (let i = 0; i < debts.length; i++) {
-    if (!debts[i].paid) total += Number(debts[i].amount) || 0;
-  }
-  return total;
+  for (let i = 0; i < debts.length; i++) total += getDebtRemaining(debts[i]);
+  return round2(total);
 }
 
 function getLowStockCount() {
@@ -287,9 +317,276 @@ function getLowStockCount() {
 function getUnpaidDebtsCount() {
   let count = 0;
   for (let i = 0; i < debts.length; i++) {
-    if (!debts[i].paid) count++;
+    if (getDebtRemaining(debts[i]) > 0) count++;
   }
   return count;
+}
+
+// ===== حسابات مالية مشتركة =====
+// كل رقم فلوس في المشروع لازم يعدي من هنا، عشان مايبقاش فيه أكتر من نسخة للمعادلة
+function round2(value) {
+  let n = Number(value);
+  if (!isFinite(n)) n = 0;
+  return Math.round(n * 100) / 100;
+}
+
+// إجمالي المشتريات (شاشة المشتريات كلها نقدي، مفيش فيها آجل)
+function getTotalPurchases() {
+  let total = 0;
+  for (let i = 0; i < purchases.length; i++) {
+    if (!purchases[i]) continue;
+    total += Number(purchases[i].total) || 0;
+  }
+  return round2(total);
+}
+
+// ===== ديون: المدفوع والمتبقي (سداد جزئي) =====
+// كل دفعة بتتسجل بتاريخها في d.payments عشان تحصيلات كل يوم تتحسب صح
+function getDebtPaidAmount(debt) {
+  if (!debt) return 0;
+  let amount = Number(debt.amount) || 0;
+  if (amount < 0) return round2(amount); // صف استرجاع كاش
+  if (Array.isArray(debt.payments)) {
+    let total = 0;
+    for (let i = 0; i < debt.payments.length; i++) total += Number(debt.payments[i].amount) || 0;
+    return round2(total);
+  }
+  if (debt.paid) return round2(amount);
+  return 0;
+}
+
+function getDebtRemaining(debt) {
+  if (!debt) return 0;
+  let amount = Number(debt.amount) || 0;
+  if (amount <= 0) return 0;
+  let remaining = round2(amount - getDebtPaidAmount(debt));
+  return remaining > 0 ? remaining : 0;
+}
+
+// بتضيف دفعة على الدين، وبترجع false لو المبلغ غلط
+function addDebtPayment(debt, amount) {
+  if (!debt) return false;
+  let value = round2(amount);
+  if (!(value > 0)) return false;
+  let remaining = getDebtRemaining(debt);
+  if (remaining <= 0 || value > remaining) return false;
+  if (!Array.isArray(debt.payments)) debt.payments = [];
+  let nowIso = new Date().toISOString();
+  debt.payments.push({ date: nowIso, amount: value });
+  debt.paidAmount = getDebtPaidAmount(debt);
+  if (getDebtRemaining(debt) <= 0) {
+    debt.paid = true;
+    debt.paidDate = nowIso;
+  } else {
+    debt.paid = false;
+    debt.paidDate = null;
+  }
+  return true;
+}
+
+// إجمالي التحصيل (صفوف استرجاع الكاش سالبة فبتتخصم لوحدها)
+function getTotalCollections() {
+  let total = 0;
+  for (let i = 0; i < debts.length; i++) {
+    let d = debts[i];
+    if (!d) continue;
+    if (Array.isArray(d.payments)) {
+      for (let j = 0; j < d.payments.length; j++) total += Number(d.payments[j].amount) || 0;
+    } else if (d.paid) {
+      total += Number(d.amount) || 0;
+    }
+  }
+  return round2(total);
+}
+
+// تحصيلات يوم معين
+function getDebtCollectionsOn(dateStr) {
+  let total = 0;
+  for (let i = 0; i < debts.length; i++) {
+    let d = debts[i];
+    if (!d) continue;
+    if (Array.isArray(d.payments)) {
+      for (let j = 0; j < d.payments.length; j++) {
+        let p = d.payments[j];
+        if (p && p.date && getLocalDateStr(p.date) === dateStr) total += Number(p.amount) || 0;
+      }
+    } else if (d.paid && d.paidDate && getLocalDateStr(d.paidDate) === dateStr) {
+      total += Number(d.amount) || 0;
+    }
+  }
+  return round2(total);
+}
+
+function getInvoiceReturns(invoiceId) {
+  let list = [];
+  if (invoiceId === null || invoiceId === undefined) return list;
+  for (let i = 0; i < returns.length; i++) {
+    let r = returns[i];
+    if (!r) continue;
+    let rid = (r.invoiceId !== undefined && r.invoiceId !== null) ? r.invoiceId : r.saleId;
+    if (rid === undefined || rid === null) continue;
+    if (Number(rid) !== Number(invoiceId)) continue;
+    list.push(r);
+  }
+  return list;
+}
+
+// مرتجع قديم (قبل تحديث 20/12) كان بيعدّل الفاتورة نفسها، فمش بنخصمه تاني من الفاتورة
+function isLegacyReturn(r) {
+  if (!r) return false;
+  return !(r.itemIndex !== undefined && r.itemIndex !== null);
+}
+
+// مرتجع قديم لنفس يوم البيع: الفاتورة كانت بتتخفّض، فالكاش ميتخصمش مرتين
+function isReturnBakedIntoInvoice(r) {
+  if (!isLegacyReturn(r)) return false;
+  let originalDate = r.originalSaleDate || null;
+  let rid = (r.invoiceId !== undefined && r.invoiceId !== null) ? r.invoiceId : r.saleId;
+  if (!originalDate && rid !== undefined && rid !== null) {
+    let inv = findInvoiceById(rid);
+    if (inv) originalDate = inv.date;
+  }
+  if (!originalDate) return false;
+  return getLocalDateStr(originalDate) === getLocalDateStr(r.date);
+}
+
+function getInvoiceReturnsTotal(invoiceId) {
+  let list = getInvoiceReturns(invoiceId);
+  let total = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (isLegacyReturn(list[i])) continue;
+    total += Number(list[i].amount) || 0;
+  }
+  return round2(total);
+}
+
+// صافي الفاتورة = الإجمالي اللي اتطبع − المرتجعات
+function getInvoiceNetTotal(invoice) {
+  if (!invoice) return 0;
+  let total = Number(invoice.total) || 0;
+  return round2(total - getInvoiceReturnsTotal(invoice.id));
+}
+
+function getInvoiceItemReturnedQty(invoice, index) {
+  if (!invoice || !Array.isArray(invoice.items)) return 0;
+  let item = invoice.items[index];
+  if (!item) return 0;
+  let list = getInvoiceReturns(invoice.id);
+  let qty = 0;
+  for (let i = 0; i < list.length; i++) {
+    let r = list[i];
+    if (isLegacyReturn(r)) continue;
+    if (Number(r.itemIndex) !== Number(index)) continue;
+    qty += Number(r.qty) || 0;
+  }
+  return qty;
+}
+
+// الكمية اللي لسه ممكن ترجع من صنف معين
+function getInvoiceItemRemainingQty(invoice, index) {
+  if (!invoice || !Array.isArray(invoice.items)) return 0;
+  let item = invoice.items[index];
+  if (!item) return 0;
+  let remaining = (Number(item.num) || 0) - getInvoiceItemReturnedQty(invoice, index);
+  return remaining > 0 ? remaining : 0;
+}
+
+function isInvoiceFullyReturned(invoice) {
+  if (!invoice || !Array.isArray(invoice.items)) return true;
+  for (let i = 0; i < invoice.items.length; i++) {
+    if (getInvoiceItemRemainingQty(invoice, i) > 0) return false;
+  }
+  return true;
+}
+
+// صافي الإيراد بعد المرتجعات
+function getNetRevenue() {
+  let total = 0;
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv) continue;
+    total += (Number(inv.total) || 0) - getInvoiceReturnsTotal(inv.id);
+  }
+  return round2(total);
+}
+
+// آخر تقفيل مسجل (الأحدث بالتاريخ)
+function getLastClosing() {
+  let last = null;
+  for (let i = 0; i < closings.length; i++) {
+    let c = closings[i];
+    if (!c || !c.date) continue;
+    if (!last || String(c.date) > String(last.date)) last = c;
+  }
+  return last;
+}
+
+// كاش بداية يوم معين = الكاش الفعلي لآخر تقفيل قبل اليوم ده (ولو مفيش تقفيل: صفر)
+function getOpeningCashForDate(dateStr) {
+  let target = String(dateStr || "");
+  let best = null;
+  for (let i = 0; i < closings.length; i++) {
+    let c = closings[i];
+    if (!c || !c.date) continue;
+    if (String(c.date) >= target) continue;
+    if (!best || String(c.date) > String(best.date)) best = c;
+  }
+  if (!best) return 0;
+  return round2(Number(best.actual) || 0);
+}
+
+// الكاش اللي المفروض يكون في الدرج فعلياً
+// لو فيه تقفيل: بنبدأ من الكاش الفعلي بتاعه ونحسب اللي بعده بس
+function getCashInHand() {
+  let last = getLastClosing();
+  let sinceDate = last ? String(last.date) : null;
+  let cash = last ? (Number(last.actual) || 0) : 0;
+
+  function afterDate(iso) {
+    if (!sinceDate) return true;
+    let d = getLocalDateStr(iso);
+    return d !== "" && d > sinceDate;
+  }
+
+  for (let i = 0; i < invoices.length; i++) {
+    let inv = invoices[i];
+    if (!inv) continue;
+    if (inv.payment === "credit") continue;
+    if (!afterDate(inv.date)) continue;
+    cash += Number(inv.total) || 0;
+  }
+  for (let i = 0; i < returns.length; i++) {
+    let r = returns[i];
+    if (!r) continue;
+    if (r.wasCredit) continue;
+    if (isReturnBakedIntoInvoice(r)) continue;
+    if (!afterDate(r.date)) continue;
+    cash -= Number(r.amount) || 0;
+  }
+  for (let i = 0; i < debts.length; i++) {
+    let d = debts[i];
+    if (!d) continue;
+    if (Array.isArray(d.payments)) {
+      for (let j = 0; j < d.payments.length; j++) {
+        let p = d.payments[j];
+        if (p && afterDate(p.date)) cash += Number(p.amount) || 0;
+      }
+    } else if (d.paid && d.paidDate && afterDate(d.paidDate)) {
+      cash += Number(d.amount) || 0;
+    }
+  }
+  for (let i = 0; i < expenses.length; i++) {
+    let e = expenses[i];
+    if (!e || isCreditExpense(e)) continue;
+    if (!afterDate(e.date)) continue;
+    cash -= Number(e.amount) || 0;
+  }
+  for (let i = 0; i < purchases.length; i++) {
+    let p = purchases[i];
+    if (!p || !afterDate(p.date)) continue;
+    cash -= Number(p.total) || 0;
+  }
+  return round2(cash);
 }
 
 // ===== Discounts =====
@@ -375,36 +672,36 @@ function getGrossProfit() {
   for (let i = 0; i < invoices.length; i++) {
     let inv = invoices[i];
     if (!inv) continue;
-    let revenue = Number(inv.total) || 0;
+    let revenue = getInvoiceNetTotal(inv);
     let cost = 0;
     if (Array.isArray(inv.items)) {
       for (let j = 0; j < inv.items.length; j++) {
         let item = inv.items[j];
-        let num = Number(item.num) || 0;
+        // تكلفة الكميات اللي فضلت مع العميل بس، المرتجع رجع للمخزن
+        let remaining = getInvoiceItemRemainingQty(inv, j);
         let itemCost = (item.cost !== undefined && item.cost !== null && isFinite(Number(item.cost)))
           ? Number(item.cost)
           : (searchForCost(totalProducts, item.name) || 0);
-        cost += itemCost * num;
+        cost += itemCost * remaining;
       }
     }
     let profit = revenue - cost;
     if (isFinite(profit)) gross += profit;
   }
-  return gross;
+  return round2(gross);
 }
 
 function getNetProfit() {
-  return getGrossProfit() - getTotalExpenses();
+  return round2(getGrossProfit() - getTotalExpenses());
 }
 
 // ===== Debt Actions =====
 function markDebtPaid(debtId) {
   for (let i = 0; i < debts.length; i++) {
-    if (debts[i].id === debtId) {
-      debts[i].paid = true;
-      debts[i].paidDate = new Date().toISOString();
-      return true;
-    }
+    if (debts[i].id !== debtId) continue;
+    let remaining = getDebtRemaining(debts[i]);
+    if (remaining <= 0) return false;
+    return addDebtPayment(debts[i], remaining);
   }
   return false;
 }
@@ -455,23 +752,11 @@ function isDuplicateCustomerName(name, excludeId) {
   return false;
 }
 
+// اتسابت للتوافق بس: تغيير اسم منتج مابيعدلش الفواتير ولا المرتجعات ولا المشتريات القديمة
+// الاسم الجديد بيسري على المنتج نفسه من هنا ورايح
 function renameProductReferences(oldName, newName) {
-  if (!oldName || !newName || oldName === newName) return;
-  for (let i = 0; i < invoices.length; i++) {
-    let inv = invoices[i];
-    if (!inv || !Array.isArray(inv.items)) continue;
-    for (let j = 0; j < inv.items.length; j++) {
-      if (inv.items[j] && inv.items[j].name === oldName) inv.items[j].name = newName;
-    }
-  }
-  for (let i = 0; i < purchases.length; i++) {
-    if (purchases[i] && purchases[i].productName === oldName) purchases[i].productName = newName;
-  }
-  for (let i = 0; i < returns.length; i++) {
-    if (!returns[i]) continue;
-    if (returns[i].itemName === oldName) returns[i].itemName = newName;
-    if (returns[i].productName === oldName) returns[i].productName = newName;
-  }
+  if (!oldName || !newName || oldName === newName) return false;
+  return false;
 }
 
 function hasProductSales(productName) {
@@ -535,7 +820,8 @@ function addPurchase(productName, qty, unitCost, supplier, note) {
   let oldTotal = oldCount * oldCost;
   let newTotal = oldTotal + qty * unitCost;
   let newCount = oldCount + qty;
-  product.cost = newCount > 0 ? Math.round((newTotal / newCount) * 100) / 100 : unitCost;
+  // متوسط التكلفة بيتخزن كامل من غير تقريب — التقريب للعرض بس عشان الغلط مايتراكمش
+  product.cost = newCount > 0 ? (newTotal / newCount) : unitCost;
   product.count = newCount;
 
   purchases.push({
@@ -596,9 +882,10 @@ function returnItemById(invoiceId, itemIndex, qty) {
     return false;
   }
   let item = inv.items[idx];
-  let oldNum = Number(item.num) || 0;
+  let soldNum = Number(item.num) || 0;
+  let availableQty = getInvoiceItemRemainingQty(inv, idx);
   qty = Number(qty);
-  if (!Number.isFinite(qty) || qty <= 0 || qty > oldNum || oldNum <= 0) {
+  if (!Number.isFinite(qty) || qty <= 0 || availableQty <= 0 || qty > availableQty) {
     lastReturnError = "invalid_qty";
     return false;
   }
@@ -611,47 +898,23 @@ function returnItemById(invoiceId, itemIndex, qty) {
     return false;
   }
 
-  let oldSubtotal = getInvoiceSubtotal(inv);
-  let oldTotal = Number(inv.total) || 0;
-  let oldItemSubtotal = getItemSubtotal(item);
-  let legacyNoPricing = oldSubtotal === 0 && oldItemSubtotal === 0 && oldTotal > 0 && oldNum > 0;
-  let legacyUnitValue = legacyNoPricing ? oldTotal / oldNum : 0;
+  // قيمة المرتجع بتتحسب من الفاتورة الأصلية زي ما اتطبع، والفاتورة نفسها مش بتتعدل
+  let invSubtotal = getInvoiceSubtotal(inv);
+  let invTotal = Number(inv.total) || 0;
+  let itemSubtotal = getItemSubtotal(item);
   let refundAmount;
-  if (oldNum > 0 && oldSubtotal > 0) {
-    refundAmount = Math.round((oldTotal * oldItemSubtotal / oldSubtotal) * qty / oldNum * 100) / 100;
-  } else if (oldNum > 0) {
-    refundAmount = Math.round(oldTotal * qty / oldNum * 100) / 100;
+  if (soldNum > 0 && invSubtotal > 0) {
+    refundAmount = round2((invTotal * itemSubtotal / invSubtotal) * qty / soldNum);
+  } else if (soldNum > 0) {
+    refundAmount = round2(invTotal * qty / soldNum);
   } else {
     refundAmount = 0;
   }
 
-  let unitPrice = getItemPrice(item);
-  if (legacyNoPricing) unitPrice = legacyUnitValue;
-  let newItemNum = oldNum - qty;
-  if (newItemNum <= 0) {
-    inv.items.splice(idx, 1);
-  } else {
-    item.num = newItemNum;
-    item.subtotal = Math.round(unitPrice * newItemNum * 100) / 100;
-    if (item.price === undefined || item.price === null) item.price = unitPrice;
-  }
-
-  // إعادة حساب إجمالي الفاتورة مع الحفاظ على نفس نسبة الخصم
-  let newSubtotal = 0;
-  for (let i = 0; i < inv.items.length; i++) newSubtotal += getItemSubtotal(inv.items[i]);
-  newSubtotal = Math.round(newSubtotal * 100) / 100;
-  let ratio = oldSubtotal > 0 ? oldTotal / oldSubtotal : 1;
-  let newTotal = Math.round(newSubtotal * ratio * 100) / 100;
-  let newDiscount = Math.round((newSubtotal - newTotal) * 100) / 100;
-  if (newDiscount < 0) newDiscount = 0;
-  inv.subtotal = newSubtotal;
-  inv.total = newTotal;
-  inv.discountAmount = newDiscount;
-  if (inv.discountType === "fixed") inv.discountValue = newDiscount;
-
   returns.push({
     id: ++nextReturnId,
     invoiceId: inv.id,
+    itemIndex: idx,
     itemName: item.name,
     productName: item.name,
     qty: qty,
@@ -661,41 +924,55 @@ function returnItemById(invoiceId, itemIndex, qty) {
     date: new Date().toISOString()
   });
 
-  let fullyReturned = inv.items.length === 0;
+  // ديون الآجل: نقلل المتبقي على العميل، أو نرجّعله كاش لو كان دفع خلاص
   if (inv.payment === "credit") {
+    let newNet = getInvoiceNetTotal(inv);
+    let fullyReturned = isInvoiceFullyReturned(inv);
     for (let i = debts.length - 1; i >= 0; i--) {
       let d = debts[i];
-      if (!d || d.refund || d.invoiceId !== inv.id) continue;
-      if (fullyReturned) {
-        if (d.paid) addDebtRefundForInvoice(inv, d, refundAmount);
-        else debts.splice(i, 1);
-      } else if (d.paid) {
+      if (!d || d.refund || Number(d.invoiceId) !== Number(inv.id)) continue;
+      if (d.paid) {
         addDebtRefundForInvoice(inv, d, refundAmount);
+      } else if (fullyReturned) {
+        debts.splice(i, 1);
       } else {
-        d.amount = newTotal;
+        d.amount = newNet;
       }
     }
   }
 
-  if (fullyReturned) {
-    for (let i = invoices.length - 1; i >= 0; i--) {
-      if (invoices[i] && invoices[i].id === inv.id) { invoices.splice(i, 1); break; }
-    }
-  }
   return true;
 }
 
 function deleteInvoiceById(invoiceId) {
   let inv = findInvoiceById(invoiceId);
   if (!inv) return false;
-  let guard = 0;
-  while (inv.items && inv.items.length > 0 && guard < 10000) {
-    let qty = Number(inv.items[0].num) || 0;
-    if (qty <= 0) { inv.items.shift(); continue; }
-    if (!returnItemById(invoiceId, 0, qty)) return false;
-    guard++;
+
+  // نرجّع الكميات المتبقية للمخزون
+  if (Array.isArray(inv.items)) {
+    for (let i = 0; i < inv.items.length; i++) {
+      let item = inv.items[i];
+      let remaining = getInvoiceItemRemainingQty(inv, i);
+      if (remaining > 0) increaseCount(totalProducts, item.name, remaining);
+    }
   }
-  return findInvoiceById(invoiceId) === null;
+
+  // نمسح ديون ومرتجعات الفاتورة معاها، عشان مايفضلش حركة كاش من غير فاتورة
+  for (let i = debts.length - 1; i >= 0; i--) {
+    if (debts[i] && Number(debts[i].invoiceId) === Number(inv.id)) debts.splice(i, 1);
+  }
+  for (let i = returns.length - 1; i >= 0; i--) {
+    let r = returns[i];
+    if (!r) continue;
+    let rid = (r.invoiceId !== undefined && r.invoiceId !== null) ? r.invoiceId : r.saleId;
+    if (rid === undefined || rid === null) continue;
+    if (Number(rid) === Number(inv.id)) returns.splice(i, 1);
+  }
+
+  for (let i = invoices.length - 1; i >= 0; i--) {
+    if (invoices[i] && invoices[i].id === inv.id) { invoices.splice(i, 1); break; }
+  }
+  return true;
 }
 
 // ===== Shared Return Dialog (per-item) =====
@@ -708,7 +985,7 @@ function openReturnInvoiceDialog(invoiceId, onDone) {
   let rowsHtml = "";
   for (let i = 0; i < inv.items.length; i++) {
     let item = inv.items[i];
-    let maxQty = Number(item.num) || 0;
+    let maxQty = getInvoiceItemRemainingQty(inv, i);
     rowsHtml +=
       '<div class="return-item-row" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">' +
         '<span style="font-size:13px;">' + escapePrint(t("return_item_line", { product: item.name, num: maxQty })) + '</span>' +
@@ -742,7 +1019,7 @@ function openReturnInvoiceDialog(invoiceId, onDone) {
       if (qty > 0) {
         let freshInv = findInvoiceById(invoiceId);
         let target = freshInv && freshInv.items ? freshInv.items[idx] : null;
-        let maxQty = target ? (Number(target.num) || 0) : 0;
+        let maxQty = target ? getInvoiceItemRemainingQty(freshInv, idx) : 0;
         if (!target || qty > maxQty) {
           showToast(t("toast_invalid_qty"), "error");
           return;
@@ -875,7 +1152,9 @@ function getDaySummary(dateStr) {
     collections: 0,
     returnsCash: 0,
     returnsCredit: 0,
-    expenses: 0
+    expenses: 0,
+    expensesCredit: 0,
+    purchases: 0
   };
 
   for (let i = 0; i < invoices.length; i++) {
@@ -886,40 +1165,56 @@ function getDaySummary(dateStr) {
     s.discounts += getInvoiceDiscount(inv);
   }
 
-  for (let i = 0; i < debts.length; i++) {
-    let d = debts[i];
-    if (d.paid && d.paidDate && getLocalDateStr(d.paidDate) === dateStr) {
-      s.collections += Number(d.amount) || 0;
-    }
-  }
+  s.collections += getDebtCollectionsOn(dateStr);
 
   for (let i = 0; i < returns.length; i++) {
     let r = returns[i];
-    if (getLocalDateStr(r.date) !== dateStr) continue;
-    let originalDate = r.originalSaleDate || null;
-    let invoiceId = (r.invoiceId !== undefined && r.invoiceId !== null) ? r.invoiceId : r.saleId;
-    if (!originalDate && invoiceId !== undefined && invoiceId !== null) {
-      let inv = findInvoiceById(invoiceId);
-      if (inv) originalDate = inv.date;
-    }
-    // مرتجع لبيع في نفس اليوم: البيع أصلاً مخفّض/محذوف من invoices فلا يُخصم مرة ثانية
-    if (originalDate && getLocalDateStr(originalDate) === dateStr) continue;
+    if (!r || getLocalDateStr(r.date) !== dateStr) continue;
+    // مرتجع قديم لنفس يوم البيع: البيع أصلاً مخفّض/محذوف من invoices فلا يُخصم مرة ثانية
+    if (isReturnBakedIntoInvoice(r)) continue;
     if (r.wasCredit) s.returnsCredit += Number(r.amount) || 0;
     else s.returnsCash += Number(r.amount) || 0;
   }
 
   for (let i = 0; i < expenses.length; i++) {
     let e = expenses[i];
-    if (getLocalDateStr(e.date) === dateStr) s.expenses += Number(e.amount) || 0;
+    if (!e || getLocalDateStr(e.date) !== dateStr) continue;
+    if (isCreditExpense(e)) s.expensesCredit += Number(e.amount) || 0;
+    else s.expenses += Number(e.amount) || 0;
   }
 
+  // المشتريات النقدية — دي كانت ناقصة من الحساب وبتطلع عجز وهمي كل يوم توريد
+  for (let i = 0; i < purchases.length; i++) {
+    let p = purchases[i];
+    if (p && getLocalDateStr(p.date) === dateStr) s.purchases += Number(p.total) || 0;
+  }
+
+  s.salesCash = round2(s.salesCash);
+  s.salesCredit = round2(s.salesCredit);
+  s.discounts = round2(s.discounts);
+  s.collections = round2(s.collections);
+  s.returnsCash = round2(s.returnsCash);
+  s.returnsCredit = round2(s.returnsCredit);
+  s.expenses = round2(s.expenses);
+  s.expensesCredit = round2(s.expensesCredit);
+  s.purchases = round2(s.purchases);
   return s;
+}
+
+// المعادلة الوحيدة للكاش المتوقع — تقفيل اليوم كلها بتنده عليها
+function getExpectedCash(dateStr, opening) {
+  let s = getDaySummary(dateStr);
+  let openingCash = Number(opening);
+  if (!isFinite(openingCash)) openingCash = 0;
+  return round2(openingCash + s.salesCash + s.collections - s.returnsCash - s.expenses - s.purchases);
 }
 
 // ===== CSV Export =====
 function csvEscape(value) {
   let s = (value === null || value === undefined) ? "" : String(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  // الأرقام السالبة بتتكتب رقم مش نص، وإلا إكسل مابيجمعها. أي حاجة تانية بتتحمي زي الأول
+  let isPlainNumber = /^-?\d+(\.\d+)?$/.test(s);
+  if (!isPlainNumber && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   if (s.indexOf('"') !== -1 || s.indexOf(",") !== -1 || s.indexOf("\n") !== -1 || s.indexOf("\r") !== -1) {
     s = '"' + s.replace(/"/g, '""') + '"';
   }
@@ -968,49 +1263,31 @@ function toCSVDownload(filename, rows, headersMap) {
 }
 
 // ===== Audit Log =====
+let AUDIT_LOG_LIMIT = 2000;
+
 function addAudit(action, details) {
-  let prevNextAuditId = nextAuditId;
   let entry = {
     id: ++nextAuditId,
     date: new Date().toISOString(),
     action: action,
     details: details || ""
   };
-  let prevAuditRaw = null;
-  let hadAudit = false;
-  try {
-    prevAuditRaw = localStorage.getItem("auditLog");
-    hadAudit = prevAuditRaw !== null;
-  } catch (e) {}
   auditLog.push(entry);
 
-  let ok = true;
-  if (typeof safeSetItem === "function") {
-    ok = safeSetItem("auditLog", JSON.stringify(auditLog), true);
-    if (ok) ok = safeSetItem("nextAuditId", JSON.stringify(nextAuditId), true);
-  } else {
-    try {
-      localStorage.setItem("auditLog", JSON.stringify(auditLog));
-      localStorage.setItem("nextAuditId", JSON.stringify(nextAuditId));
-    } catch (e) {
-      ok = false;
-      console.error("Failed to persist audit log", e);
-    }
+  // السجل مش بينمو بلا حدود، بنحتفظ بآخر 2000 حركة بس
+  if (auditLog.length > AUDIT_LOG_LIMIT) {
+    auditLog.splice(0, auditLog.length - AUDIT_LOG_LIMIT);
   }
 
-  if (!ok) {
-    auditLog.pop();
-    nextAuditId = prevNextAuditId;
-    try {
-      if (hadAudit) localStorage.setItem("auditLog", prevAuditRaw);
-      else localStorage.removeItem("auditLog");
-    } catch (e) {
-      console.error("Failed to rollback audit log", e);
+  // الحفظ من خلال SaveScript بس — كل عملية تتسجل مرة واحدة
+  if (typeof saveAll === "function") {
+    if (!saveAll()) {
+      for (let i = auditLog.length - 1; i >= 0; i--) {
+        if (auditLog[i] && auditLog[i].id === entry.id) { auditLog.splice(i, 1); break; }
+      }
+      nextAuditId = entry.id - 1;
+      return false;
     }
-    if (typeof showToast === "function" && typeof t === "function") {
-      showToast(t("storage_full_warning"), "error");
-    }
-    return false;
   }
   return true;
 }

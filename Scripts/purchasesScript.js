@@ -43,7 +43,7 @@ function updateProductInfo() {
 
   info.textContent = t("purchases_info", {
     count: product.count,
-    cost: product.cost,
+    cost: round2(product.cost),
     currency: t("currency_" + getCurrencyCode())
   });
 }

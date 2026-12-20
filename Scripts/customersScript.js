@@ -25,7 +25,7 @@ function getCustomerStats(customer) {
     } else {
       match = String(d.customer || "").trim().toLowerCase() === String(customer.name || "").trim().toLowerCase();
     }
-    if (match) unpaid += Number(d.amount) || 0;
+    if (match) unpaid += getDebtRemaining(d);
   }
 
   for (let i = 0; i < invoices.length; i++) {
@@ -211,7 +211,7 @@ function deleteCustomer(id) {
   let hasUnpaid = false;
   for (let i = 0; i < debts.length; i++) {
     let d = debts[i];
-    if (!d || d.paid) continue;
+    if (!d || getDebtRemaining(d) <= 0) continue;
     let matchesId = d.customerId !== null && d.customerId !== undefined && Number(d.customerId) === Number(id);
     let legacyName = (d.customerId === null || d.customerId === undefined) &&
       String(d.customer || "").trim().toLowerCase() === customerLower;
