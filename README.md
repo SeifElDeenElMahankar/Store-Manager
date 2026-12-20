@@ -110,7 +110,7 @@ Built entirely with **Vanilla JavaScript** — no frameworks, no build tools, no
 
 ### Option 2 — Download for local use
 - **Windows:** [Download `.exe`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
-- **Linux:** [Download `.AppImage` / `.deb`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
+- **Linux:** [Download `.AppImage`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
 
 ### Option 3 — Run from source
 
