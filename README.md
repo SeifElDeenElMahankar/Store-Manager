@@ -97,7 +97,7 @@ Built entirely with **Vanilla JavaScript** — no frameworks, no build tools, no
 | **PDF** | jsPDF + html2canvas (local) |
 | **Fonts** | IBM Plex Sans Arabic + JetBrains Mono (local) |
 | **PWA** | Service Worker + manifest |
-| **Desktop** | Electron (EXE / AppImage) |
+| **Desktop** | Electron (EXE / AppImage / deb) |
 
 **No internet · No server · No login · No tracking**
 
@@ -111,6 +111,7 @@ Built entirely with **Vanilla JavaScript** — no frameworks, no build tools, no
 ### Option 2 — Download for local use
 - **Windows:** [Download `.exe`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
 - **Linux:** [Download `.AppImage`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
+- - **Linux:** [Download `.deb`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
 
 ### Option 3 — Run from source
 
