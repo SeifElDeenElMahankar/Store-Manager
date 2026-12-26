@@ -8,7 +8,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Vanilla JS](https://img.shields.io/badge/Vanilla-JS-f7df1e?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-[![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.1-green.svg)](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
 [![Offline Ready](https://img.shields.io/badge/offline-ready-success.svg)](#)
 [![PWA](https://img.shields.io/badge/PWA-enabled-purple.svg)](#)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
@@ -97,7 +97,7 @@ Built entirely with **Vanilla JavaScript** — no frameworks, no build tools, no
 | **PDF** | jsPDF + html2canvas (local) |
 | **Fonts** | IBM Plex Sans Arabic + JetBrains Mono (local) |
 | **PWA** | Service Worker + manifest |
-| **Desktop** | Electron (EXE / AppImage) |
+| **Desktop** | Electron (EXE / AppImage / deb) |
 
 **No internet · No server · No login · No tracking**
 
@@ -110,7 +110,8 @@ Built entirely with **Vanilla JavaScript** — no frameworks, no build tools, no
 
 ### Option 2 — Download for local use
 - **Windows:** [Download `.exe`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
-- **Linux:** [Download `.AppImage` / `.deb`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
+- **Linux:** [Download `.AppImage`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
+- **Linux:** [Download `.deb`](https://github.com/SeifElDeenElMahankar/Store-Manager/releases/latest)
 
 ### Option 3 — Run from source
 
